@@ -82,6 +82,7 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
   let event, hear, changeSettings;
   const settings = {
     recognizer: "mixed",
+    manual: false,
     terms: "Codex",
     airPodsControls: "off",
   };
@@ -239,9 +240,26 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
   const end = spoken.length;
   hear({ gesture: "previous" });
   assert.equal(spoken.length, end);
+  // The shortcut works from idle with default settings, without persisting a mode change.
+  const startIndex = spoken.length;
+  await commands.hold();
+  assert.equal(spoken[startIndex].op, "start");
+  assert.equal(spoken[startIndex].manual, true);
+  assert.deepEqual(spoken.at(-1), { op: "hold" });
+  await commands.hold();
+  assert.equal(spoken.length, startIndex + 3);
+  assert.deepEqual(spoken.at(-1), { op: "hold" });
+  assert.equal(settings.manual, false);
+  await commands.stop();
   settings.recognizer = "apple";
   await commands.start();
   assert.equal(spoken.at(-1).modelDirectory, undefined);
+  assert.equal(spoken.at(-1).manual, false);
+  const activeIndex = spoken.length;
+  await commands.hold();
+  assert.deepEqual(spoken.slice(activeIndex), [{ op: "hold" }]);
+  await commands.hold();
+  assert.equal(settings.manual, false);
   await commands.stop();
   const opened = [];
   vscode.window.showQuickPick = (items) => items.find((x) => x.fresh === false);

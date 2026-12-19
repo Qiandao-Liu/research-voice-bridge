@@ -12,6 +12,8 @@ Experimental · Apple Silicon · macOS 14+ · [Quick start](#open-without-a-term
 
 ## Voice controls
 
+**Hands-free:** Press **⌘⇧⌥V** to turn voice mode on or off. **Push-to-talk:** Press **⌘⌥V**, wait for “录音中” (recording), speak, pause briefly and press again to submit. No setup required. Switching from continuous listening discards any unsubmitted audio and leaves the session in manual standby after submission.
+
 Once voice mode is on, speak naturally and pause for about two seconds. Codex replies aloud. You can ask a follow-up without touching the keyboard.
 
 > “帮我跑一个 smoke test，然后比较两个模型的 accuracy。”
@@ -116,7 +118,7 @@ Search for `researchVoice` in **User Settings**. Stop and restart voice mode aft
 | `researchVoice.airPodsControls` | `off` | Choose `presses`, `tilts`, `both` or `off`. |
 | `researchVoice.gestureActions` | See AirPods table | In User Settings JSON map `next`, `previous`, `tiltLeft` or `tiltRight` to `mute`, `repeat`, `status` or `none`. Single press is fixed. |
 | `researchVoice.silence` | `1.8` s | Set 0.5–15 seconds. Increase it for thinking pauses. Noise or transcription changes can delay submission. |
-| `researchVoice.manual` | `false` | Enable for push-to-talk. Press **⌘⌥V** or run `Toggle push-to-talk` once to start and again to submit. Wait for listening before speaking and pause briefly after the last word. |
+| `researchVoice.manual` | `false` | Enable to start voice mode in manual standby by default. **⌘⌥V** or `Toggle push-to-talk` works either way. |
 | `researchVoice.rate` / `researchVoice.volume` | `0.5` / `1` | Adjust speech rate (0.1–0.65) and volume (0–1). |
 | `researchVoice.brief` | `false` | Read only the first two spoken segments of each turn. The transcript keeps the full reply. |
 | `researchVoice.chineseVoice` / `researchVoice.englishVoice` | System defaults | Enter macOS voice IDs. After building, run `Voice.app/Contents/MacOS/Voice --probe` from the repository root to list devices and voices. Segments containing Chinese characters use the Chinese voice. |
@@ -143,7 +145,7 @@ Search for `researchVoice` in **User Settings**. Stop and restart voice mode aft
 | No models or connection failure | Verify ChatGPT sign-in and the CLI path. Check the transcript before retrying a failed request. Restart voice mode if the service exits. |
 | `等待耳机` (waiting for headphones) | Reconnect in macOS and reselect both input and output. The bridge retries when they match. Bluetooth audio quality can drop while the mic is active. Switching devices may briefly route sound to speakers. |
 | `本地识别不可用` (local recognition unavailable) or no microphone | Check the installed language and **Privacy & Security → Microphone / Speech Recognition** for VS Code or Research Voice Bridge. Restart VS Code after granting access. Try text while diagnosing. |
-| `按键待机` (manual standby) | Press **⌘⌥V** to start recording, or disable manual mode and restart voice mode. |
+| `按键待机` (manual standby) | Press **⌘⌥V** to record. To return to continuous listening, leave `researchVoice.manual` off and use **⌘⇧⌥V** to turn voice mode off and back on. |
 | Cannot resume a session | Check the folder, close any other client using that thread, or start a new session. |
 | Presses control another player | The bridge only requests media keys during speech or paused speech and yields when Music is open. macOS can still launch Music on a physical press. Use tilts or voice instead. |
 | Tilts do nothing | Check Motion permission and open `Show transcript` for AirPods messages. |

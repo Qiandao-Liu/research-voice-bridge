@@ -441,7 +441,7 @@ exports.activate = (ctx) => {
     if (action === "status") status();
     else if (action === "repeat") speakText(last);
   }
-  async function start() {
+  async function start(manual = cfg("manual")) {
     if (!cwd) return workspace();
     await open();
     if (audio) return;
@@ -483,6 +483,7 @@ exports.activate = (ctx) => {
     ));
     a.send({
       op: "start",
+      manual,
       modelDirectory:
         cfg("recognizer") === "mixed"
           ? ctx.asAbsolutePath("offline")
@@ -493,7 +494,6 @@ exports.activate = (ctx) => {
           "airPodsControls",
           "locale",
           "silence",
-          "manual",
           "rate",
           "volume",
           "chineseVoice",
@@ -555,9 +555,7 @@ exports.activate = (ctx) => {
         }),
       ),
     hold: async () => {
-      if (!cfg("manual"))
-        throw Error("请先启用 researchVoice.manual 并重新启动语音");
-      await start();
+      if (!audio) await start(true);
       audio?.send({ op: "hold" });
     },
     ask: async () => {

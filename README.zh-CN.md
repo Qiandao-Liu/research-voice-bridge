@@ -12,6 +12,8 @@ Mac 负责听写和朗读。你选用的 Codex 推理模型在本地项目中执
 
 ## 语音控制
 
+**连续对话**按 **⌘⇧⌥V** 开关语音。**按键说话**直接按 **⌘⌥V**，看到“录音中”再说话，说完稍停后再按一次提交。无需预先改设置。若从连续监听切换，尚未提交的语音会被丢弃，之后保持按键待机。
+
 打开语音模式后，像平常聊天一样提问，说完停顿约两秒。听到 Codex 的回答后，可以直接追问，不用按键。
 
 > “帮我跑一个 smoke test，然后比较两个模型的 accuracy。”
@@ -116,7 +118,7 @@ Codex 提供可用的模型和推理档位。扩展按工作区记忆选择，�
 | `researchVoice.airPodsControls` | `off` | 可选 `presses`（按压）、`tilts`（侧倾）、`both`（两者）或 `off`（关闭）。 |
 | `researchVoice.gestureActions` | 见 AirPods 表格 | 在用户设置 JSON 中把 `next`、`previous`、`tiltLeft` 或 `tiltRight` 映射为 `mute`（静音）、`repeat`（重读）、`status`（状态）或 `none`（禁用）。单按功能固定。 |
 | `researchVoice.silence` | `1.8` 秒 | 可设为 0.5–15 秒。思考时停顿较长可以调高。噪声或转写内容变化可能推迟提交。 |
-| `researchVoice.manual` | `false` | 开启按键说话模式。按 **⌘⌥V** 或运行 `Toggle push-to-talk` 开始录音，再操作一次提交。看到监听状态再说话，最后一个词说完稍等再提交。 |
+| `researchVoice.manual` | `false` | 设为 true 后，常规启动语音时默认按键待机。无论此项如何设置，**⌘⌥V** 或 `Toggle push-to-talk` 都能直接切换录音。 |
 | `researchVoice.rate` / `researchVoice.volume` | `0.5` / `1` | 调整语速（0.1–0.65）和音量（0–1）。 |
 | `researchVoice.brief` | `false` | 每轮只读前两个语音片段。文字记录保留完整回复。 |
 | `researchVoice.chineseVoice` / `researchVoice.englishVoice` | 系统默认 | 填写 macOS 语音 ID。构建后在仓库根目录运行 `Voice.app/Contents/MacOS/Voice --probe` 查看设备和语音。含汉字的片段使用中文语音。 |
@@ -143,7 +145,7 @@ Codex 提供可用的模型和推理档位。扩展按工作区记忆选择，�
 | 没有模型或无法连接 | 检查 ChatGPT 登录状态和 CLI 路径。重发失败请求前先查看文字记录。如果服务退出，请重启语音模式。 |
 | `等待耳机` | 在 macOS 中重新连接耳机，并重新选择输入和输出设备。两者匹配后扩展会重试。蓝牙麦克风启用时音质可能降低，切换设备时声音可能短暂外放。 |
 | `本地识别不可用` 或麦克风无法使用 | 检查本机已安装的语言，并在 **隐私与安全性 → 麦克风 / 语音识别** 中查看 VS Code 或 Research Voice Bridge 的权限。授权后重启 VS Code。排查期间可以用文字交流。 |
-| `按键待机` | 按 **⌘⌥V** 开始录音，或关闭按键模式后重启语音模式。 |
+| `按键待机` | 按 **⌘⌥V** 录音。恢复连续监听时，确保 `researchVoice.manual` 为 false，按 **⌘⇧⌥V** 关闭语音，再按一次开启。 |
 | 会话无法恢复 | 检查项目目录，关闭其他正在使用该会话的客户端，或新建会话。 |
 | 按压控制了其他播放器 | 仅朗读或暂停朗读时申请媒体键，音乐 App 打开时让出。实体按压仍可能由 macOS 启动音乐，请改用侧倾或语音。 |
 | 侧倾没反应 | 检查运动权限，并在 `Show transcript` 查看 AirPods 消息。 |

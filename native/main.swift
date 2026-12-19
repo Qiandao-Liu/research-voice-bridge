@@ -156,7 +156,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     engine = audio
     do {
       try audio.start()
-      status("监听中 · 中英 SenseVoice")
+      status(manual ? "录音中 · ⌘⌥V 提交" : "监听中 · 中英 SenseVoice")
     } catch {
       reset()
       status(error.localizedDescription)
@@ -222,7 +222,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     do {
       try audio.start()
       began = Date()
-      status("监听中")
+      status(manual ? "录音中 · ⌘⌥V 提交" : "监听中")
     } catch {
       reset()
       status(error.localizedDescription)
@@ -337,9 +337,15 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
       detachControls()
       cfg["airPodsControls"] = m["mode"]
     case "hold":
+      // Switching from continuous mode must not submit pre-press audio.
+      if !manual {
+        reset()
+        manual = true
+      }
       held.toggle()
       if held {
         stop()
+        status("准备录音")
       } else if mixed != nil {
         engine?.stop()
         engine?.inputNode.removeTap(onBus: 0)
@@ -348,6 +354,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
       } else {
         finish()
       }
+      if !held { status("按键待机") }
     case "say":
       guard ready, !route.isEmpty, !lastStatus.hasPrefix("等待"), let text = m["text"] as? String
       else { return }

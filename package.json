@@ -6,7 +6,7 @@
     "type": "git",
     "url": "https://github.com/Qiandao-Liu/research-voice-bridge.git"
   },
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publisher": "local-research",
   "engines": {
     "vscode": "^1.96.0"
@@ -143,7 +143,7 @@
         "researchVoice.manual": {
           "type": "boolean",
           "default": false,
-          "description": "Toggle push-to-talk instead of continuous listening",
+          "description": "Start in push-to-talk standby by default. ⌘⌥V also works with this setting off.",
           "scope": "application"
         },
         "researchVoice.rate": {
