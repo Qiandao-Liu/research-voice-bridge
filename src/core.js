@@ -163,6 +163,20 @@ function command(s) {
     actions[k].some((a) => norm(a) === norm(s)),
   );
 }
+// Offline recognition may join a request and the final command in one segment.
+// Only reserve an unquoted terminal phrase, never one in the middle of a request.
+function sendSuffix(text) {
+  const match = /(?:\bsend\s+draft|确认发送)[\s.,!?。！？]*$/iu.exec(text);
+  if (!match) return;
+  const prefix = text.slice(0, match.index).trimEnd();
+  if (
+    /(?:\b(?:not|never|don['’]t|say|phrase|words?)|不要|别|不|说|[“"'‘])$/iu.test(
+      prefix,
+    )
+  )
+    return;
+  return prefix.replace(/[,，、:：;；]+$/u, "").trim();
+}
 function policy(cwd, model, write) {
   return {
     cwd,
@@ -190,4 +204,12 @@ function gestureAction(mode, event, overrides) {
   if (["mute", "repeat", "status", "togglePlayback"].includes(action))
     return action;
 }
-module.exports = { Server, pipe, Stream, command, policy, gestureAction };
+module.exports = {
+  sendSuffix,
+  Server,
+  pipe,
+  Stream,
+  command,
+  policy,
+  gestureAction,
+};

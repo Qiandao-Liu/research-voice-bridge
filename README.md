@@ -12,17 +12,15 @@ Experimental · Apple Silicon · macOS 14+ · [Quick start](#open-without-a-term
 
 ## Voice controls
 
-**Start once.** Click **Voice** or press **⌘⌥V** or **⌘⇧⌥V**. Speak when you see `Listening · Hands-free`. Think for as long as you like. Pauses add text to a local draft and **never send it**. When you see `Draft ready`, say **“send draft”** on its own to submit all the parts together.
+**Start once.** Click **Voice** or press **⌘⌥V** or **⌘⇧⌥V**. Speak when you see `Listening · Hands-free`. Think for as long as you like. Pauses add text to a local draft and **never send it**. Say **“send draft”** on its own or directly at the end of your request. The bridge removes the command and sends the combined draft.
 
 **Interrupt naturally.** With matching headphones, speaking pauses the reply. Keep talking to add to your draft, or say **“resume reading”** to pick up where you left off. Sending a new question ends the old playback. Say **“end voice mode”** to stop and discard the draft. With speakers and an empty device setting, listening resumes after playback.
 
 > “Compare the two models on the validation set.”
 >
-> *Pause to think.* “Also check for overlap with the training set. Keep the files unchanged.”
->
-> *Pause briefly.* “Send draft.”
+> *Pause to think.* “Also check for overlap with the training set. Keep the files unchanged. Send draft.”
 
-Say each command **on its own**, separated from dictation by a short pause. A command embedded in a longer sentence stays in the draft. Typed prompts bypass the draft. See the [Mandarin commands](README.zh-CN.md).
+Reserve the final words “send draft” for submission. Say other commands **on their own**. A command in the middle of a sentence stays in the draft. Typed prompts bypass the draft. See the [Mandarin commands](README.zh-CN.md).
 
 | English | Effect |
 | --- | --- |
@@ -37,6 +35,8 @@ Say each command **on its own**, separated from dictation by a short pause. A co
 | increase reasoning effort | Move up one level for the next turn, if available. |
 | save this idea | Save the last complete reply in workspace state. Open `Show research notes` to read it. |
 | end voice mode | Stop listening and playback. Active and queued tasks can still run. |
+
+**Listen for feedback.** One short note means the bridge recognized your send command and is preparing the text. Two rising notes mean Codex accepted the request. A quiet pulse every 12 seconds means it is still thinking. A falling pair signals a pause when you interrupt. A lower pair signals a problem. If the command was misheard, check the draft and repeat “send draft” separately. Queued requests get the acceptance sound only when they start.
 
 ## AirPods controls (experimental)
 
@@ -72,6 +72,10 @@ The first right tilt displays `Tilt again to send`. A single tilt, a media key o
 2. In Finder, double-click **Start Voice Bridge.app** inside the trusted clone. The built-in **User Guide** covers Quick start, Voice commands and AirPods. Choose **New Project** for a fresh folder under ~/Research Voice Bridge or **Open Project…** for an existing folder or .code-workspace file. Keep the app inside the repository. It assembles and installs the extension on first launch or upgrade. No Node, Python or developer tools are needed for this path.
 3. In VS Code, trust only folders you recognize. Click **Voice** or press **⇧⌥⌘V** (`Toggle voice mode`). Grant microphone access. The launcher leaves the mic off until you choose to listen. Use **⇧⌥⌘W** (`Open workspace`) for another project. If already open, reload the window after upgrading.
 
+**Live chat.** Keep the launcher beside VS Code. The pin keeps it above other windows. It shows local speech after each pause, pending requests, the last 40 messages and streaming Codex replies. Long messages show the latest 12,000 characters. Use `Show transcript` in VS Code for the full conversation. **Projects & Guide** reopens the guide and project picker. Closing the chat leaves voice mode running. Say “end voice mode” to stop listening.
+
+The chat is a read-only local view of the selected project. It connects through a Unix socket in a private user directory. Other processes under your macOS account can access this view. No chat files are created by the launcher.
+
 **Automatic workspace names.** Choose **New Project** in Finder or **New research folder** in `Open workspace`. After two successful voice or typed turns, the bridge uses the first 600 characters of each question in a separate, temporary Codex request. This uses quota. Voice controls and interrupted or failed turns do not count. The name uses up to three lowercase English words, such as `retrieval_quality_test`.
 
 The current window shows the name unless you set a custom workspace title. Reopen `~/Research Voice Bridge/retrieval_quality_test.code-workspace` to see the named project and continue the conversation. Project files stay in `~/Research Voice Bridge/Projects/` so their paths remain stable. Existing projects and workspace files are never overwritten. If naming fails, check the transcript and reopen the project to retry after the next successful turn.
@@ -103,7 +107,7 @@ The build compiles and ad hoc signs the Swift helper, runs the offline tests and
 
 1. **Check the connection with text.** Open a trusted local research folder in VS Code. Press **⇧⌘P** and search for `Voice Bridge:` before each command below. Run `Choose model and effort`, select a model and reasoning level, then use `Send text` to ask “What is data leakage?” Open `Show transcript` to see the requested model, effort and reply. This works without microphone access.
 2. **Choose a language and device.** In VS Code **User Settings**, search for `researchVoice`. Keep `mixed` for bilingual speech. With Apple Speech, set `researchVoice.locale` to `en-US` for English or `zh-CN` for Mandarin. In **System Settings → Sound**, select AirPods for both input and output. For other headphones, set `researchVoice.device` to a shared part of both device names. Clear it to try the built-in microphone and speakers.
-3. **Start talking.** Click `Voice` or run `Start listening`. Grant microphone access and, for Apple Speech only, speech recognition access. Speak, wait for `Draft ready`, then say “send draft” on its own. Codex replies aloud. The microphone stays ready for follow-ups with matching headphones.
+3. **Start talking.** Click `Voice` or run `Start listening`. Grant microphone access and, for Apple Speech only, speech recognition access. Speak and end with “send draft”. Codex replies aloud. The microphone stays ready for follow-ups with matching headphones.
 4. **Finish.** Say “end voice mode” or run `Stop voice mode`. This closes the microphone and stops playback. **Active and queued requests can still run.** To interrupt an active task, use `Interrupt current turn` and check the transcript.
 
 ### Models and conversation history
@@ -124,6 +128,7 @@ Search for `researchVoice` in **User Settings**. Stop and restart voice mode aft
 | `researchVoice.device` | `AirPods` | Both default device names must contain this text. An empty value pauses listening during playback, disabling spoken interruption. |
 | `researchVoice.airPodsControls` | `off` | Choose `presses`, `tilts`, `both` or `off`. |
 | `researchVoice.gestureActions` | See AirPods table | Map `next`, `previous`, `tiltLeft` or `tiltRight` to `togglePlayback`, `mute`, `repeat`, `status` or `none`. Only tilts accept `confirmSend` (two matching gestures). Single press is fixed. |
+| `researchVoice.soundCues` | `true` | Play short status tones in voice mode. Restart voice mode after changing. |
 | `researchVoice.silence` | `0.8` s | Pause to separate local draft fragments and commands (0.5–15 seconds). It never triggers submission. Restart voice mode after changing. |
 | `researchVoice.manual` | `false` | Optional push-to-talk. Enable it to use **⌘⌥V** or `Toggle push-to-talk` once to record and again to send. Changing this setting stops the current recording. |
 | `researchVoice.rate` / `researchVoice.volume` | `0.5` / `1` | Adjust speech rate (0.1–0.65) and volume (0–1). |
@@ -153,6 +158,7 @@ Search for `researchVoice` in **User Settings**. Stop and restart voice mode aft
 | No models or connection failure | Verify ChatGPT sign-in and the CLI path. Check the transcript before retrying a failed request. Restart voice mode if the service exits. |
 | `Waiting for AirPods` | Reconnect in macOS and reselect both input and output. The bridge retries when they match. Bluetooth audio quality can drop while the mic is active. Switching devices may briefly route sound to speakers. |
 | `On-device recognition unavailable` or no microphone | Check the installed language and **Privacy & Security → Microphone / Speech Recognition** for VS Code or Research Voice Bridge. Restart VS Code after granting access. Try text while diagnosing. |
+| Chat stays on `Waiting for VS Code` | Check that the selected project is open and trusted. After upgrading, run `Developer: Reload Window` in VS Code. |
 | `Draft ready` but no reply | Say “send draft” as a separate phrase, or use two right tilts in tilt mode. Say “discard draft” to start over. |
 | `Push-to-talk ready` or `Recording · ⌘⌥V to send` | Turn off `researchVoice.manual` and click **Voice** to use spoken confirmation. |
 | Cannot resume a session | Check the folder, close any other client using that thread, or start a new session. |

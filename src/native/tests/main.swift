@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 
 // Synthetic headphone gravity vectors at 50 Hz. No devices or permissions required.
@@ -76,3 +77,12 @@ for rate in [16000, 24000, 44100, 48000] {
   for _ in 0..<60 { precondition(audio.record([Float](repeating: 0, count: rate / 20)) == .more) }
   precondition(audio.take(final: true).detected)
 }
+
+// Validate audio without playing it or opening a microphone.
+for cue in ["prepare", "thinking", "waiting", "paused", "resume", "error"] {
+  let wave = Cues.wave(cue)!
+  let player = try AVAudioPlayer(data: wave)
+  precondition(player.duration >= 0.10 && player.duration <= 0.23)
+}
+precondition(Cues.wave("prepare") != Cues.wave("thinking"))
+precondition(Cues.wave("paused") != Cues.wave("resume"))

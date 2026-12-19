@@ -5,10 +5,12 @@ const {
   Server,
   pipe,
   command,
+  sendSuffix,
   Stream,
   policy,
   gestureAction,
 } = require("./core");
+const companion = require("./companion");
 const projects = require("./workspace");
 exports.activate = (ctx) => {
   const win = v.window,
@@ -32,6 +34,7 @@ exports.activate = (ctx) => {
       (suggestion) => projects.saveWorkspace(cwd, suggestion),
       async (name) => {
         print("Workspace named " + name);
+        display?.update();
         if (
           v.workspace.workspaceFile ||
           v.workspace.workspaceFolders?.[0]?.uri.fsPath !== cwd
@@ -48,6 +51,71 @@ exports.activate = (ctx) => {
       },
       (e) => print("Workspace naming: " + e.message),
     );
+  const chat = new companion.Conversation();
+  let sequence = 0,
+    display,
+    preview = "",
+    preparing = "",
+    notice = "",
+    thinkingTimer,
+    request;
+  function cue(name) {
+    if (cfg("soundCues") !== false) audio?.send({ op: "cue", name });
+  }
+  function snapshot() {
+    return {
+      projectName: id ? store.get("name") : undefined,
+      messages: chat.recent(),
+      draft: companion.tail([...draft, preview].filter(Boolean).join(" ")),
+      pending: companion.tail(
+        [turn === "starting" ? currentPrompt : "", preparing, ...queue]
+          .filter(Boolean)
+          .join("\n"),
+      ),
+      status: reviews.size
+        ? "Approval required in VS Code"
+        : notice ||
+          (preparing
+            ? "Preparing to send…"
+            : turn
+              ? stage
+              : paused
+                ? "Speech paused"
+                : speaking
+                  ? "Speaking"
+                  : audio
+                    ? state
+                    : "Voice off"),
+      mic: audio ? state : "Click Voice in VS Code or press ⌘⌥V",
+      playback: paused ? "Paused" : speaking ? "Speaking" : "",
+      queued: queue.length,
+      model: model || "",
+    };
+  }
+  function stopThinking() {
+    clearInterval(thinkingTimer);
+    thinkingTimer = undefined;
+  }
+  function accepted(token, id) {
+    if (token !== request || !turn || token.accepted) return;
+    token.accepted = true;
+    turn = id;
+    chat.add("You", currentPrompt);
+    stage = "Thinking";
+    cue("thinking");
+    thinkingTimer = setInterval(() => {
+      if (
+        stage === "Thinking" &&
+        !speaking &&
+        !paused &&
+        !reviews.size &&
+        !preparing
+      )
+        cue("waiting");
+    }, 12000);
+    thinkingTimer.unref();
+    render();
+  }
   let currentPrompt;
   let audio,
     server,
@@ -78,18 +146,33 @@ exports.activate = (ctx) => {
     draft.length = 0;
     render();
   }
-  function sendDraft() {
-    if (!draft.length) return;
-    const text = draft.join(" ");
+  async function sendDraft() {
+    if (preparing) return;
+    if (!draft.length) {
+      notice = "Draft is empty";
+      cue("empty");
+      render();
+      return;
+    }
+    const source = audio;
+    preparing = draft.join(" ");
+    notice = "";
+    const text = preparing;
     clearDraft();
     // Drop the old playback queue only once the follow-up is confirmed.
     mute();
-    return input(text);
+    cue("prepare");
+    // Let the first cue and local preview register before the network request.
+    await new Promise((resolve) => setTimeout(resolve, 340));
+    if (source !== audio || !preparing) return;
+    preparing = "";
+    await input(text);
   }
   const queue = [],
     streams = new Map(),
     reviews = new Map();
   function render() {
+    display?.update();
     bar.text =
       "$(mic) " +
       (paused
@@ -99,6 +182,7 @@ exports.activate = (ctx) => {
           : audio
             ? state
             : "Voice") +
+      (preparing ? " · Preparing to send…" : "") +
       (armedTilt
         ? " · Tilt again to send"
         : draft.length
@@ -122,10 +206,13 @@ exports.activate = (ctx) => {
     audio = null;
     a?.kill();
     speaking = paused = false;
-    state = "";
+    state = preview = preparing = notice = "";
     clearDraft();
   }
   function fail(e) {
+    notice = "Error · " + e.message;
+    cue("error");
+    render();
     print(String(e));
     say("Something went wrong. Check the transcript.");
     win.showErrorMessage("Voice Bridge · " + e.message);
@@ -162,6 +249,7 @@ exports.activate = (ctx) => {
       },
       (e) => {
         if (server !== s) return;
+        stopThinking();
         server = connected = thread = turn = null;
         reviews.clear();
         queue.length = 0;
@@ -220,13 +308,18 @@ exports.activate = (ctx) => {
         throw Error("Thread is already running");
       thread = r.thread.id;
       store.update("thread", thread);
+      chat.reset();
       print("Thread " + thread);
       for (const t of r.thread.turns)
         for (const i of t.items) {
-          if (i.type === "userMessage")
-            print("You › " + i.content.map((x) => x.text || "").join(" "));
+          if (i.type === "userMessage") {
+            const text = i.content.map((x) => x.text || "").join(" ");
+            print("You › " + text);
+            chat.add("You", text);
+          }
           if (i.type === "agentMessage") {
             last = i.text;
+            chat.add("Codex", last);
             print("Codex › " + last);
           }
         }
@@ -269,7 +362,10 @@ exports.activate = (ctx) => {
       text = text.trim();
       if (!text) return;
       disarm();
-      const action = command(text);
+      notice = preview = "";
+      const prefix = sendSuffix(text);
+      if (prefix) draft.push(prefix);
+      const action = prefix !== undefined ? "send" : command(text);
       if (action) {
         print("Voice command › " + action);
         render();
@@ -311,18 +407,27 @@ exports.activate = (ctx) => {
       // Silence only produces a local fragment. Manual release is an explicit send.
       draft.push(text);
       if (cfg("manual")) return sendDraft();
+      if (/\b(?:sent|scent|centent)\s+draft[.!?。！？]*$/iu.test(text)) {
+        notice = "Not sent · Check draft and repeat “send draft”";
+        cue("error");
+      }
       render();
       return;
     }
     await open();
     queue.push(text);
-    if (turn) return say("Request queued.");
+    if (turn) {
+      render();
+      return say("Request queued.");
+    }
     await pump();
   }
   async function pump() {
     if (turn || !queue.length) return;
     turn = "starting";
-    stage = "Thinking";
+    const token = (request = { accepted: false, sequence: ++sequence });
+    stage = "Sending…";
+    notice = "";
     started = Date.now();
     answer = "";
     muted = false;
@@ -339,8 +444,11 @@ exports.activate = (ctx) => {
         effort,
         input: [{ type: "text", text }],
       });
-      if (turn === "starting") turn = r.turn.id;
+      accepted(token, r.turn.id);
     } catch (e) {
+      if (token !== request || token.accepted) return;
+      chat.add("Unconfirmed", text);
+      stopThinking();
       turn = null;
       queue.length = 0;
       render();
@@ -392,7 +500,8 @@ exports.activate = (ctx) => {
       return;
     }
     if (p.threadId !== thread || !turn) return;
-    if (m.method === "turn/started") turn = p.turn.id;
+    if (m.method === "turn/started" && turn === "starting")
+      accepted(request, p.turn.id);
     if (p.turnId && turn !== "starting" && p.turnId !== turn) return;
     function stream(id) {
       if (!streams.has(id))
@@ -418,10 +527,16 @@ exports.activate = (ctx) => {
         }
         break;
       case "item/agentMessage/delta":
+        stopThinking();
+        stage = "Responding";
+        chat.reply(request.sequence + "-" + p.itemId, p.delta);
         stream(p.itemId).push(p.delta);
         break;
       case "item/completed":
         if (i.type === "agentMessage") {
+          stopThinking();
+          stage = "Responding";
+          chat.reply(request.sequence + "-" + i.id, i.text, true);
           const seen = streams.has(i.id);
           stream(i.id).push(seen ? "" : i.text, true);
           answer = i.text;
@@ -438,6 +553,14 @@ exports.activate = (ctx) => {
         if (!muted) say(stage);
         break;
       case "turn/completed":
+        stopThinking();
+        if (p.turn.status !== "completed") {
+          notice =
+            p.turn.status === "interrupted"
+              ? "Task interrupted"
+              : "Task failed · Check VS Code";
+          cue("error");
+        }
         print(p.turn.status + " " + (p.turn.error?.message || ""));
         if (!muted && p.turn.status !== "completed")
           say(
@@ -513,7 +636,7 @@ exports.activate = (ctx) => {
         return;
       }
       if (armedTilt === event && Date.now() <= tiltDeadline)
-        return sendDraft()?.catch(fail);
+        return sendDraft().catch(fail);
       disarm();
       armedTilt = event;
       tiltDeadline = Date.now() + 5000;
@@ -539,6 +662,7 @@ exports.activate = (ctx) => {
     if (!cwd) return workspace();
     await open();
     if (audio) return;
+    notice = "";
     state = "Connecting…";
     const a = (audio = pipe(
       ctx.asAbsolutePath("Voice.app/Contents/MacOS/Voice"),
@@ -559,6 +683,7 @@ exports.activate = (ctx) => {
           state = m.state;
           print(state);
         }
+        if (m.preview !== undefined) preview = m.preview;
         if (m.speaking) {
           paused = m.speaking === "paused";
           speaking = m.speaking === "yes";
@@ -579,6 +704,7 @@ exports.activate = (ctx) => {
     a.send({
       op: "start",
       manual: cfg("manual"),
+      soundCues: cfg("soundCues") !== false,
       modelDirectory:
         cfg("recognizer") === "mixed"
           ? ctx.asAbsolutePath("offline")
@@ -680,6 +806,21 @@ exports.activate = (ctx) => {
       render();
     },
   };
+  const project =
+    v.workspace.workspaceFile || v.workspace.workspaceFolders?.[0]?.uri;
+  if (
+    project?.scheme === "file" &&
+    v.workspace.isTrusted &&
+    !v.env.remoteName
+  ) {
+    const report = (e) => print("Companion unavailable · " + e.message);
+    try {
+      display = companion.listen(project.fsPath, snapshot, report);
+      ctx.subscriptions.push(display);
+    } catch (e) {
+      report(e);
+    }
+  }
   for (const [key, fn] of Object.entries(actions))
     ctx.subscriptions.push(
       v.commands.registerCommand("researchVoice." + key, () => run(fn)),
@@ -706,6 +847,7 @@ exports.activate = (ctx) => {
   );
   ctx.subscriptions.push(log, bar, {
     dispose() {
+      stopThinking();
       stop();
       const s = server;
       server = null;

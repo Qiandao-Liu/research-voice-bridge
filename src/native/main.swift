@@ -26,6 +26,16 @@ func device(_ selector: AudioObjectPropertySelector) -> String {
 
 final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
   let synth = AVSpeechSynthesizer()
+  let cues = Cues()
+  func cue(_ name: String) {
+    guard ready, routeReady, cfg["soundCues"] as? Bool != false else { return }
+    let match = cfg["device"] as? String ?? "AirPods"
+    guard
+      match.isEmpty
+        || device(kAudioHardwarePropertyDefaultOutputDevice).localizedCaseInsensitiveContains(match)
+    else { return }
+    cues.play(name, volume: (cfg["volume"] as? NSNumber)?.floatValue ?? 1)
+  }
   var cfg = Message()
   var mixed: MixedRecognizer?
   var buffer = SpeechBuffer()
@@ -86,6 +96,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     }
   }
   func reset() {
+    if !pieces.isEmpty || !partial.isEmpty || !accumulated.isEmpty { emit("preview", "") }
     generation += 1
     pendingTranscripts = 0
     buffer = SpeechBuffer()
@@ -123,6 +134,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
       DispatchQueue.main.async {
         guard token == self.generation else { return }
         if !text.isEmpty { self.pieces += (self.pieces.isEmpty ? "" : " ") + text }
+        if !final { emit("preview", self.pieces) }
         if final {
           self.pendingTranscripts -= 1
           if !self.manual && !self.drafting { self.status("Listening · Hands-free") }
@@ -221,6 +233,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
             if self.partial.isEmpty && !text.isEmpty { self.setPaused(true) }
             if !self.manual && !text.isEmpty { self.status("Hearing you · Drafting") }
             self.partial = text
+            emit("preview", self.accumulated + text)
             self.changed = Date()
           }
           if res.isFinal {
@@ -270,6 +283,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     if pause {
       guard speaking, synth.pauseSpeaking(at: .immediate) else { return }
       paused = true
+      cue("paused")
       controls?.playback(false)
       emit("speaking", "paused")
       return
@@ -281,6 +295,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
       emit("speaking", "yes")
     }
     paused = false
+    cue("resume")
     let waiting = deferredSpeech
     deferredSpeech.removeAll()
     for message in waiting { command(message) }
@@ -296,6 +311,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     let output = device(kAudioHardwarePropertyDefaultOutputDevice)
     let next = input + " → " + output
     if next != route {
+      cues.stop()
       detachControls()
       route = next
       emit("route", next)
@@ -377,6 +393,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     switch m["op"] as? String {
     case "start": start(m)
     case "stop": stop()
+    case "cue": if let name = m["name"] as? String { cue(name) }
     case "pause": setPaused(true)
     case "resume": setPaused(false)
     case "togglePlayback": setPaused(!paused)

@@ -23,6 +23,23 @@ test("commands require entire utterance", () => {
   assert.equal(core.command("Please explain cancel task"), undefined);
   assert.equal(core.command("切换到更高的 reasoning effort。"), "higher");
 });
+test("Only a terminal confirmation is stripped from the spoken draft", () => {
+  assert.equal(core.sendSuffix("Run this test, SEND DRAFT!"), "Run this test");
+  assert.equal(core.sendSuffix("检查实验，确认发送。"), "检查实验");
+  assert.equal(core.sendSuffix("测试这个模型Send draft."), "测试这个模型");
+  assert.equal(core.sendSuffix("Send draft"), "");
+  for (const text of [
+    "Send draft later",
+    "don't send draft",
+    "不要确认发送",
+    "Say send draft",
+    "resend draft",
+    "What does “send draft” mean?",
+    "centent draft",
+  ]) {
+    assert.equal(core.sendSuffix(text), undefined);
+  }
+});
 test("least privilege", () => {
   for (const w of [false, true]) {
     const p = core.policy("/tmp", "dynamic", w);
@@ -62,6 +79,7 @@ test(
       execFileSync(
         "swiftc",
         [
+          "src/native/Cues.swift",
           "src/native/TiltDetector.swift",
           "src/native/SpeechBuffer.swift",
           "src/native/tests/main.swift",
@@ -84,7 +102,14 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
     responses = [],
     state = new Map(),
     subs = [];
-  let event, hear, changeSettings;
+  let event,
+    hear,
+    changeSettings,
+    snapshot,
+    rejectTurn = false;
+  const afterPreparation = () =>
+    new Promise((resolve) => setTimeout(resolve, 380));
+  const errors = [];
   const settings = {
     recognizer: "mixed",
     manual: false,
@@ -121,13 +146,15 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
           thread: { id: "t", cwd: p.cwd, turns: [] },
           sandbox: { type: "readOnly" },
         };
+      if (method === "turn/start" && rejectTurn)
+        throw Error("Rejected test turn");
       return { turn: { id: "running" } };
     }
     kill() {}
   }
   const vscode = {
     workspace: {
-      workspaceFolders: [{ uri: { fsPath: process.cwd() } }],
+      workspaceFolders: [{ uri: { scheme: "file", fsPath: process.cwd() } }],
       isTrusted: true,
       onDidChangeConfiguration(cb) {
         changeSettings = cb;
@@ -151,7 +178,7 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
       createStatusBarItem: () => bar,
       showQuickPick: (items) => items.find((x) => x.mode === "both"),
       showWarningMessage: () => "Decline",
-      showErrorMessage: assert.fail,
+      showErrorMessage: (text) => errors.push(text),
     },
     commands: { registerCommand: (k, f) => (commands[k.split(".")[1]] = f) },
   };
@@ -159,6 +186,14 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
     orig = mod._load;
   mod._load = function (k, ...a) {
     if (k === "vscode") return vscode;
+    if (k === "./companion")
+      return {
+        ...require("../src/companion"),
+        listen(project, read) {
+          snapshot = read;
+          return { update() {}, dispose() {} };
+        },
+      };
     if (k === "./core")
       return {
         ...core,
@@ -192,8 +227,20 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
     hear({ text: "after a long pause" });
     await tick();
     assert.equal(calls.filter((x) => x.method === "turn/start").length, n);
+    assert.equal(
+      snapshot().draft,
+      "讨论 hypothesis " + n + " after a long pause",
+    );
     hear({ text: n % 2 ? "确认发送。" : "Send draft." });
-    await tick();
+    assert.equal(spoken.at(-1).name, "prepare");
+    assert.match(snapshot().status, /Preparing/);
+    assert.equal(calls.filter((x) => x.method === "turn/start").length, n);
+    await afterPreparation();
+    assert.equal(spoken.at(-1).name, "thinking");
+    assert.equal(snapshot().status, "Thinking");
+    const cueCount = spoken.length;
+    event("turn/started", { turn: { id: "running" } });
+    assert.equal(spoken.length, cueCount);
     assert.equal(
       calls.at(-1).p.input[0].text,
       "讨论 hypothesis " + n + " after a long pause",
@@ -201,6 +248,8 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
     assert.doesNotMatch(bar.text, /Draft ready/);
     event("item/agentMessage/delta", { itemId: "i", delta: "有证据。" });
     assert.equal(spoken.at(-1).text, "有证据。");
+    assert.equal(snapshot().messages.at(-1).text, "有证据。");
+    assert.equal(snapshot().status, "Responding");
     event("item/completed", {
       item: { type: "agentMessage", id: "i", text: "有证据。" },
     });
@@ -257,7 +306,7 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
   await tick();
   assert.equal(calls.length, requestCount);
   hear({ gesture: "tiltRight" });
-  await tick();
+  await afterPreparation();
   assert.equal(calls.at(-1).p.input[0].text, "test");
   assert.equal(calls.at(-1).p.effort, "xhigh");
   hear({ gesture: "next" });
@@ -275,10 +324,10 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
   assert.equal(responses.length, 0);
   await commands.review();
   assert.equal(responses[0].result.decision, "decline");
-  hear({ text: "next" });
-  await tick();
-  hear({ text: "确认发送" });
-  await tick();
+  hear({ text: "next, send draft." });
+  await afterPreparation();
+  assert.equal(snapshot().queued, 1);
+  assert.equal(snapshot().pending, "next");
   assert.equal(calls.at(-1).p.input[0].text, "test");
   done();
   await tick();
@@ -317,6 +366,26 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
   hear({ text: "send draft" });
   await tick();
   assert.equal(calls.length, reopened);
+  hear({ text: "测试模型centent draft。" });
+  assert.match(snapshot().status, /Not sent/);
+  assert.equal(calls.length, reopened);
+  hear({ text: "discard draft" });
+  assert.equal(snapshot().draft, "");
+  assert.deepEqual(errors, []);
+  rejectTurn = true;
+  const cueIndex = spoken.length;
+  hear({ text: "看一下结果确认发送。" });
+  await afterPreparation();
+  assert.equal(calls.at(-1).p.input[0].text, "看一下结果");
+  assert.deepEqual(
+    spoken
+      .slice(cueIndex)
+      .filter((x) => x.op === "cue")
+      .map((x) => x.name),
+    ["prepare", "error"],
+  );
+  assert.match(snapshot().status, /Rejected test turn/);
+  assert.equal(errors.length, 1);
   const activeIndex = spoken.length;
   await commands.hold();
   assert.equal(spoken.length, activeIndex);
@@ -394,6 +463,9 @@ test("both READMEs cover the extension settings, commands and voice controls", (
 test("Interface strings and English documentation stay in English", () => {
   for (const file of [
     "src/extension.js",
+    "src/companion.js",
+    "src/launcher/Companion.swift",
+    "src/native/Cues.swift",
     "src/workspace.js",
     "package.json",
     "src/launcher/main.swift",
@@ -475,3 +547,36 @@ test("Workspace files point to stable folders, limit words and never replace ano
     assert.equal(path.resolve(root, file.folders[0].path), dir);
   }
 });
+
+test(
+  "Local companion delivers a snapshot and a single updated streaming row",
+  { skip: process.platform !== "darwin" },
+  async (t) => {
+    const fs = require("node:fs"),
+      net = require("node:net"),
+      { once } = require("node:events");
+    const { Conversation, listen } = require("../src/companion");
+    const home = fs.mkdtempSync("/tmp/rvb-ipc-");
+    const chat = new Conversation();
+    chat.add("You", "Question");
+    const server = listen(home, () => chat.recent(), assert.fail, home);
+    t.after(() => {
+      server.dispose();
+      fs.rmSync(home, { recursive: true, force: true });
+    });
+    assert.equal(fs.statSync(home + "/.research-voice-bridge").mode & 0o077, 0);
+    const client = net.connect(server.file);
+    t.after(() => client.destroy());
+    const [first] = await once(client, "data");
+    assert.equal(JSON.parse(first)[0].text, "Question");
+    chat.reply("id", "Streaming");
+    chat.reply("id", " answer");
+    chat.reply("id", "Final answer", true);
+    server.update();
+    const [next] = await once(client, "data");
+    assert.deepEqual(
+      JSON.parse(next).map((x) => x.text),
+      ["Question", "Final answer"],
+    );
+  },
+);

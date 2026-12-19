@@ -46,13 +46,13 @@ struct LauncherGuide: View {
           )
           Divider()
           row(
-            "paperplane.fill", "Say “send draft” on its own",
-            "Pause as long as you like. Your words stay in a local draft until you confirm. Speak again to interrupt a reply."
+            "paperplane.fill", "Finish with “send draft”",
+            "Watch your draft in the chat window. One tone means preparing to send. Two rising notes mean Codex has accepted it."
           )
         case .voice:
           row(
             "waveform", "“Send draft”  ·  “Discard draft”",
-            "Send everything you dictated or clear it. Say each command separately, with a brief pause before it."
+            "Say “send draft” alone or at the end of your question. Say “discard draft” separately to clear it."
           )
           Divider()
           row(
@@ -103,8 +103,9 @@ struct LauncherGuide: View {
 
   private var footnote: String {
     switch page {
-    case .start: return "First launch installs Voice Bridge. The microphone stays off until you start."
-    case .voice: return "Use Show transcript in VS Code to review submitted questions and replies."
+    case .start:
+      return "First launch installs Voice Bridge. The microphone stays off until you start."
+    case .voice: return "A falling tone marks a pause. A soft pulse means Codex is still thinking."
     case .headphones:
       return "Tilts require motion support. You can always say “send draft” instead."
     }
@@ -144,6 +145,7 @@ final class ProjectChooser: NSObject, NSWindowDelegate {
       contentRect: .zero, styleMask: [.titled, .closable],
       backing: .buffered, defer: false)
     window.title = "Research Voice Bridge"
+    window.level = .modalPanel
     window.titleVisibility = .hidden
     window.titlebarAppearsTransparent = true
     window.isReleasedWhenClosed = false
