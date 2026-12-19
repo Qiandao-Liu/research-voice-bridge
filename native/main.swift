@@ -39,6 +39,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
   var generation = 0
   var controls: HeadphoneControls?
   var paused = false
+  var routeReady = false
   var ready = false, manual = false, held = false, speaking = false
   var route = "", partial = "", lastStatus = ""
   var changed = Date(), began = Date(), retry = Date()
@@ -56,7 +57,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     silence = m["silence"] as? Double ?? 1.6
     manual = m["manual"] as? Bool ?? false
     if let directory = m["modelDirectory"] as? String {
-      status("正在加载 SenseVoice")
+      status("Loading SenseVoice…")
       guard let recognizer = MixedRecognizer(directory) else {
         emit("error", "Cannot load SenseVoice. Reinstall the full VSIX or select Apple Speech.")
         return
@@ -66,7 +67,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     let localOnly = mixed != nil
     AVCaptureDevice.requestAccess(for: .audio) { ok in
       guard ok else {
-        emit("error", "请允许麦克风权限")
+        emit("error", "Allow microphone access in System Settings > Privacy & Security.")
         return
       }
       if localOnly {
@@ -76,7 +77,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
       SFSpeechRecognizer.requestAuthorization { auth in
         DispatchQueue.main.async {
           guard auth == .authorized else {
-            emit("error", "请允许语音识别权限")
+            emit("error", "Allow speech recognition in System Settings > Privacy & Security.")
             return
           }
           self.ready = true
@@ -131,7 +132,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     let node = audio.inputNode
     let f = node.outputFormat(forBus: 0)
     guard f.sampleRate > 0 && f.channelCount > 0 else {
-      status("麦克风不可用")
+      status("Microphone unavailable")
       return
     }
     buffer = SpeechBuffer(rate: Int(f.sampleRate))
@@ -156,10 +157,10 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     engine = audio
     do {
       try audio.start()
-      status(manual ? "录音中 · ⌘⌥V 提交" : "监听中 · 中英 SenseVoice")
+      status(manual ? "Recording · ⌘⌥V to send" : "Listening · SenseVoice")
     } catch {
       reset()
-      status(error.localizedDescription)
+      status("Microphone error (\((error as NSError).code)). Retrying…")
       retry = Date().addingTimeInterval(2)
     }
   }
@@ -168,7 +169,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
       let r = SFSpeechRecognizer(locale: Locale(identifier: cfg["locale"] as? String ?? "zh-CN")),
       r.supportsOnDeviceRecognition, r.isAvailable
     else {
-      status("本地识别不可用，请检查语言包")
+      status("On-device recognition unavailable. Check the language pack.")
       retry = Date().addingTimeInterval(4)
       return
     }
@@ -177,7 +178,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     let node = audio.inputNode
     let f = node.outputFormat(forBus: 0)
     guard f.sampleRate > 0 && f.channelCount > 0 else {
-      status("麦克风不可用")
+      status("Microphone unavailable")
       return
     }
     let req = SFSpeechAudioBufferRecognitionRequest()
@@ -202,7 +203,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
         }
         if let err = error {
           self.reset()
-          self.status(err.localizedDescription)
+          self.status("Recognition error (\((err as NSError).code)). Retrying…")
           self.retry = Date().addingTimeInterval(1)
         }
       }
@@ -222,10 +223,10 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     do {
       try audio.start()
       began = Date()
-      status(manual ? "录音中 · ⌘⌥V 提交" : "监听中")
+      status(manual ? "Recording · ⌘⌥V to send" : "Listening")
     } catch {
       reset()
-      status(error.localizedDescription)
+      status("Microphone error (\((error as NSError).code)). Retrying…")
       retry = Date().addingTimeInterval(2)
     }
   }
@@ -274,9 +275,11 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
           || (input.localizedCaseInsensitiveContains(match)
             && output.localizedCaseInsensitiveContains(match)))
     else {
-      status("等待耳机 " + match)
+      routeReady = false
+      status(match.isEmpty ? "Waiting for audio devices" : "Waiting for " + match)
       return
     }
+    routeReady = true
     if controls == nil, !match.isEmpty, let mode = cfg["airPodsControls"] as? String,
       ["presses", "tilts", "both"].contains(mode)
     {
@@ -287,11 +290,11 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     }
     controls?.yieldToMusic()
     if manual && !held {
-      status("按键待机")
+      status("Push-to-talk ready")
       return
     }
     if speaking && match.isEmpty {
-      status("扬声器保护")
+      status("Listening paused during playback")
       return
     }
     if mixed != nil {
@@ -345,7 +348,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
       held.toggle()
       if held {
         stop()
-        status("准备录音")
+        status("Preparing to record…")
       } else if mixed != nil {
         engine?.stop()
         engine?.inputNode.removeTap(onBus: 0)
@@ -354,9 +357,9 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
       } else {
         finish()
       }
-      if !held { status("按键待机") }
+      if !held { status("Push-to-talk ready") }
     case "say":
-      guard ready, !route.isEmpty, !lastStatus.hasPrefix("等待"), let text = m["text"] as? String
+      guard ready, routeReady, let text = m["text"] as? String
       else { return }
       let match = cfg["device"] as? String ?? "AirPods"
       if !match.isEmpty
@@ -375,7 +378,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
         emit("speaking", "yes")
       }
       let u = AVSpeechUtterance(string: text)
-      let zh = text.range(of: "[一-龥]", options: .regularExpression) != nil
+      let zh = text.range(of: #"\p{Han}"#, options: .regularExpression) != nil
       let voice = cfg[zh ? "chineseVoice" : "englishVoice"] as? String ?? ""
       u.voice =
         AVSpeechSynthesisVoice(identifier: voice)

@@ -17,23 +17,23 @@ Timer.scheduledTimer(withTimeInterval: 0.05, repeats: false) { _ in
   guard
     let vscode = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.microsoft.VSCode")
   else {
-    fail("Install Visual Studio Code for Apple Silicon first. 请先安装 Apple Silicon 版 VS Code。")
+    fail("Install Visual Studio Code for Apple Silicon first.")
   }
   let code = vscode.appendingPathComponent("Contents/Resources/app/bin/code")
   let alert = NSAlert()
   alert.messageText = "Research Voice Bridge"
   alert.informativeText =
-    "Choose where to use Codex. The first launch installs the bundled extension. Click Voice in VS Code to start listening.\n\n首次使用会安装随仓库提供的扩展。进入 VS Code 后点击 Voice 开始监听。"
-  alert.addButton(withTitle: "New · 新建工作区")
-  alert.addButton(withTitle: "Open · 已有工作区")
-  alert.addButton(withTitle: "Cancel · 取消")
+    "Choose where to use Codex. The first launch installs the bundled extension. Click Voice in VS Code to start listening."
+  alert.addButton(withTitle: "New")
+  alert.addButton(withTitle: "Open")
+  alert.addButton(withTitle: "Cancel")
   let folder: URL
   switch alert.runModal() {
   case .alertFirstButtonReturn:
     folder = fm.homeDirectoryForCurrentUser.appendingPathComponent(
       "Research Voice Bridge/Research-" + String(UUID().uuidString.prefix(8)))
     do { try fm.createDirectory(at: folder, withIntermediateDirectories: true) } catch {
-      fail(error.localizedDescription)
+      fail("Could not create a research folder. Check your folder permissions.")
     }
   case .alertSecondButtonReturn:
     let picker = NSOpenPanel()
@@ -49,7 +49,7 @@ Timer.scheduledTimer(withTimeInterval: 0.05, repeats: false) { _ in
     backing: .buffered,
     defer: false)
   panel.title = "Research Voice Bridge"
-  let label = NSTextField(labelWithString: "Preparing local speech model… 正在准备本地模型…")
+  let label = NSTextField(labelWithString: "Preparing local speech model…")
   label.frame = NSRect(x: 18, y: 20, width: 420, height: 26)
   panel.contentView?.addSubview(label)
   panel.center()
@@ -87,7 +87,8 @@ Timer.scheduledTimer(withTimeInterval: 0.05, repeats: false) { _ in
       if installed == nil
         || String(installed!).compare(version, options: .numeric) == .orderedAscending
       {
-        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".vsix")
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(
+          UUID().uuidString + ".vsix")
         defer { try? FileManager.default.removeItem(at: tmp) }
         _ = try run(
           URL(fileURLWithPath: "/bin/bash"),
@@ -100,7 +101,7 @@ Timer.scheduledTimer(withTimeInterval: 0.05, repeats: false) { _ in
       DispatchQueue.main.async {
         panel.close()
         fail(
-          "Open the launcher inside the cloned repository. 请从克隆目录内打开。\n"
+          "Open the launcher inside the cloned repository.\n"
             + error.localizedDescription)
       }
     }

@@ -1,6 +1,6 @@
 # Research Voice Bridge
 
-English · [简体中文](README.zh-CN.md)
+English · [Simplified Chinese](README.zh-CN.md)
 
 **Talk research with Codex, hands-free.** Research Voice Bridge is a VS Code extension for Mac. Discuss a hypothesis, ask Codex to check it against your project, and listen to the results while you step away from the keyboard.
 
@@ -12,28 +12,28 @@ Experimental · Apple Silicon · macOS 14+ · [Quick start](#open-without-a-term
 
 ## Voice controls
 
-**Hands-free:** Press **⌘⇧⌥V** to turn voice mode on or off. **Push-to-talk:** Press **⌘⌥V**, wait for “录音中” (recording), speak, pause briefly and press again to submit. No setup required. Switching from continuous listening discards any unsubmitted audio and leaves the session in manual standby after submission.
+**Hands-free:** Press **⌘⇧⌥V** to turn voice mode on or off. **Push-to-talk:** Press **⌘⌥V**, wait for `Recording`, speak, pause briefly and press again to submit. No setup required. Switching from continuous listening discards any unsubmitted audio and leaves the session in manual standby after submission.
 
 Once voice mode is on, speak naturally and pause for about two seconds. Codex replies aloud. You can ask a follow-up without touching the keyboard.
 
-> “帮我跑一个 smoke test，然后比较两个模型的 accuracy。”
+> “Run a smoke test and compare the accuracy of both models.”
 >
 > “Why might our test accuracy be unusually high?”
 >
 > “Check for sample IDs that appear in both the training and test sets. Tell me how many you find. Don’t change any files.”
 
-Say each control phrase **on its own**. Other speech goes to Codex, as do all typed prompts.
+Mandarin voice commands are listed in the [Chinese guide](README.zh-CN.md). Say each control phrase **on its own**. Other speech goes to Codex, as do all typed prompts.
 
-| English | 中文 | Effect |
-| --- | --- | --- |
-| stop speaking | 停止播报 | Silence this turn while the task continues. Also available as `Stop speaking`. |
-| continue | 继续 | Unmute and replay the latest complete message from the beginning. |
-| repeat the conclusion | 重复刚才的结论 | Replay the latest complete message. |
-| experiment status | 当前实验进展如何 | Report pending approval or the current stage, elapsed time and queue length. Also available as `Task status`. |
-| cancel task | 取消当前任务 | Request interruption of the running turn and clear the queue. External jobs may continue. |
-| increase reasoning effort | 提高推理强度 | Move up one level for the next turn, if available. |
-| save this idea | 记下这个想法 | Save the last complete reply in workspace state. Open `Show research notes` to read it. |
-| end voice mode | 结束语音模式 | Stop listening and playback. Active and queued tasks can still run. |
+| English | Effect |
+| --- | --- |
+| stop speaking | Silence this turn while the task continues. Also available as `Stop speaking`. |
+| continue | Unmute and replay the latest complete message from the beginning. |
+| repeat the conclusion | Replay the latest complete message. |
+| experiment status | Report pending approval or the current stage, elapsed time and queue length. Also available as `Task status`. |
+| cancel task | Request interruption of the running turn and clear the queue. External jobs may continue. |
+| increase reasoning effort | Move up one level for the next turn, if available. |
+| save this idea | Save the last complete reply in workspace state. Open `Show research notes` to read it. |
+| end voice mode | Stop listening and playback. Active and queued tasks can still run. |
 
 ## AirPods controls (experimental)
 
@@ -55,7 +55,7 @@ Gestures control playback and report status. They cannot submit prompts, approve
 
 | Use it for | Keep in mind |
 | --- | --- |
-| Discuss ideas, code and results in Mandarin or English | Local SenseVoice Small INT8 accepts both languages in one sentence. Check technical terms, names and formulas in the transcript. Some alerts remain in Chinese. |
+| Discuss ideas, code and results in Mandarin or English | Local SenseVoice Small INT8 accepts both languages in one sentence. Check technical terms, names and formulas in the transcript. The interface and spoken notifications use English. |
 | Ask Codex to inspect files or run a small test | The workspace is read-only by default. Some actions require approval on screen. Voice cannot grant permission. |
 | Ask a new question while Codex works | Speaking while wearing your configured headphones can interrupt playback. The new question waits behind the active turn. Failure or interruption clears the queue. |
 | Check progress while away from the keyboard | Stay within audio range of your Mac and keep VS Code open. Status covers the Codex turn only. External jobs may continue independently. |
@@ -96,7 +96,7 @@ The build compiles and ad hoc signs the Swift helper, runs the offline tests and
 
 1. **Check the connection with text.** Open a trusted local research folder in VS Code. Press **⇧⌘P** and search for `Voice Bridge:` before each command below. Run `Choose model and effort`, select a model and reasoning level, then use `Send text` to ask “What is data leakage?” Open `Show transcript` to see the requested model, effort and reply. This works without microphone access.
 2. **Choose a language and device.** In VS Code **User Settings**, search for `researchVoice`. Keep `mixed` for bilingual speech. With Apple Speech, set `researchVoice.locale` to `en-US` for English or `zh-CN` for Mandarin. In **System Settings → Sound**, select AirPods for both input and output. For other headphones, set `researchVoice.device` to a shared part of both device names. Clear it to try the built-in microphone and speakers.
-3. **Start talking.** Click `Voice` in the status bar or run `Start listening`. Grant microphone access and, for Apple Speech only, speech recognition access. Wait for `监听中` (listening), then speak and pause for about two seconds. Codex receives the transcription and the bridge reads the response aloud as sentences arrive. Ask a follow-up without pressing a key.
+3. **Start talking.** Click `Voice` in the status bar or run `Start listening`. Grant microphone access and, for Apple Speech only, speech recognition access. Wait for `Listening`, then speak and pause for about two seconds. Codex receives the transcription and the bridge reads the response aloud as sentences arrive. Ask a follow-up without pressing a key.
 4. **Finish.** Say “end voice mode” or run `Stop voice mode`. This closes the microphone and stops playback. **Active and queued requests can still run.** To interrupt an active task, use `Interrupt current turn` and check the transcript.
 
 ### Models and conversation history
@@ -133,7 +133,7 @@ Search for `researchVoice` in **User Settings**. Stop and restart voice mode aft
 
 ## Permissions and privacy
 
-- The default sandbox is `read-only` with the `untrusted` approval policy. If you see `审批` (approval), run `Review pending approval`. Check the command, directory and reason before choosing **Approve once** or **Decline**. Voice cannot approve actions. Only command and file change requests sent by Codex are shown.
+- The default sandbox is `read-only` with the `untrusted` approval policy. If you see `Approval required`, run `Review pending approval`. Check the command, directory and reason before choosing **Approve once** or **Decline**. Voice cannot approve actions. Only command and file change requests sent by Codex are shown.
 - Enable `researchVoice.workspaceWrite` only in a project where unattended file edits and deletions are acceptable. Run `Developer: Reload Window` after changing it. This is a user setting that can affect other workspaces. Turn it off and reload when finished.
 - Transcriptions appear in local output. Keep secrets out of speech and review tool access, including MCP and network access.
 - Speech recognition and output filtering can make mistakes. Verify commands, results and logs. There is no independent spending limit or dangerous-action detector. Avoid unattended costly or destructive tasks. Turn voice mode off before driving.
@@ -143,16 +143,16 @@ Search for `researchVoice` in **User Settings**. Stop and restart voice mode aft
 | Symptom | What to check |
 | --- | --- |
 | No models or connection failure | Verify ChatGPT sign-in and the CLI path. Check the transcript before retrying a failed request. Restart voice mode if the service exits. |
-| `等待耳机` (waiting for headphones) | Reconnect in macOS and reselect both input and output. The bridge retries when they match. Bluetooth audio quality can drop while the mic is active. Switching devices may briefly route sound to speakers. |
-| `本地识别不可用` (local recognition unavailable) or no microphone | Check the installed language and **Privacy & Security → Microphone / Speech Recognition** for VS Code or Research Voice Bridge. Restart VS Code after granting access. Try text while diagnosing. |
-| `按键待机` (manual standby) | Press **⌘⌥V** to record. To return to continuous listening, leave `researchVoice.manual` off and use **⌘⇧⌥V** to turn voice mode off and back on. |
+| `Waiting for AirPods` | Reconnect in macOS and reselect both input and output. The bridge retries when they match. Bluetooth audio quality can drop while the mic is active. Switching devices may briefly route sound to speakers. |
+| `On-device recognition unavailable` or no microphone | Check the installed language and **Privacy & Security → Microphone / Speech Recognition** for VS Code or Research Voice Bridge. Restart VS Code after granting access. Try text while diagnosing. |
+| `Push-to-talk ready` | Press **⌘⌥V** to record. To return to continuous listening, leave `researchVoice.manual` off and use **⌘⇧⌥V** to turn voice mode off and back on. |
 | Cannot resume a session | Check the folder, close any other client using that thread, or start a new session. |
 | Presses control another player | The bridge only requests media keys during speech or paused speech and yields when Music is open. macOS can still launch Music on a physical press. Use tilts or voice instead. |
 | Tilts do nothing | Check Motion permission and open `Show transcript` for AirPods messages. |
 
 ## Development and testing
 
-The Swift helper handles speech. Rebuild the Finder launcher with `bash launcher/build.sh`. The extension talks to Codex App Server over stdio JSON-RPC. See the [architecture notes](ARCHITECTURE.md) and [manual checklist](CHECKLIST.md) (both in Chinese).
+The Swift helper handles speech. Rebuild the Finder launcher with `bash launcher/build.sh`. The extension talks to Codex App Server over stdio JSON-RPC. See the [architecture notes](ARCHITECTURE.md) and [manual checklist](CHECKLIST.md).
 
 - `npm test` runs offline checks including simulated turns. Physical gestures, media routing, reconnection, permissions, sleep and long sessions still need manual testing.
 - `node smoke.js` optionally uses the local Codex CLI and **one real subscription request** in a temporary folder to check text and session recovery. It does not use the microphone.

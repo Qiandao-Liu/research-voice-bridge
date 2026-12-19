@@ -4,7 +4,7 @@
 <key>CFBundleIdentifier</key><string>local.research.voicebridge.launcher</string>
 <key>CFBundleExecutable</key><string>Start</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.3.1</string>
-<key>CFBundleVersion</key><string>0.3.1</string>
+<key>CFBundleShortVersionString</key><string>0.3.2</string>
+<key>CFBundleVersion</key><string>0.3.2</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 </dict></plist>

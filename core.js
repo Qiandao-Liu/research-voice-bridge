@@ -75,7 +75,7 @@ class Server {
     });
     this.send({ method: "initialized" });
     if ((await this.call("account/read")).account?.type !== "chatgpt")
-      throw Error("请先运行 codex login，使用 ChatGPT 登录");
+      throw Error("Run codex login and sign in with ChatGPT.");
     const data = [];
     let cursor;
     do {

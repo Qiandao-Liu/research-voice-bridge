@@ -83,7 +83,7 @@ final class HeadphoneControls {
       if let error {
         self.motion?.stopDeviceMotionUpdates()
         self.motion = nil
-        emit("controls", "Motion unavailable: " + error.localizedDescription)
+        emit("controls", "Motion unavailable (\((error as NSError).code))")
         return
       }
       guard let sample else { return }

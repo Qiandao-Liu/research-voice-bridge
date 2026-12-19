@@ -13,3 +13,4 @@ vendor/runtime.tar.bz2
 vendor/c-api.h
 launcher/**
 Start Voice Bridge.app/**
+README.zh-CN.md

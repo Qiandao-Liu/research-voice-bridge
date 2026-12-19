@@ -197,14 +197,14 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
   await commands.airPods();
   assert.deepEqual(spoken.at(-1), { op: "controls", mode: "both" });
   hear({ speaking: "paused" });
-  assert.match(bar.text, /朗读暂停/);
+  assert.match(bar.text, /Speech paused/);
   hear({ speaking: "yes" });
-  assert.match(bar.text, /朗读中/);
+  assert.match(bar.text, /Speaking/);
   const requestCount = calls.length;
   hear({ gesture: "previous" });
   assert.equal(spoken.at(-1).text, "有证据。");
   hear({ gesture: "tiltRight" });
-  assert.equal(spoken.at(-1).text, "当前没有运行中的任务");
+  assert.equal(spoken.at(-1).text, "No task is running.");
   assert.equal(calls.length, requestCount);
   hear({ text: "increase reasoning effort" });
   await tick();
@@ -222,7 +222,7 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
   assert(!calls.some((x) => x.method === "turn/interrupt"));
   event("item/commandExecution/requestApproval", {}, 42);
   hear({ gesture: "tiltRight" });
-  assert.equal(spoken.at(-1).text, "等待屏幕审批");
+  assert.equal(spoken.at(-1).text, "Waiting for approval in VS Code.");
   assert.equal(responses.length, 0);
   await commands.review();
   assert.equal(responses[0].result.decision, "decline");
@@ -287,17 +287,22 @@ test("both READMEs cover the extension settings, commands and voice controls", (
       assert.ok(doc.includes("`" + name + "`"), file + " is missing " + name);
     }
 
-    // In both guides, the first two columns of the controls table are spoken phrases.
+    const bilingual = file === "README.zh-CN.md";
     const table = doc
       .split("\n\n")
-      .find((part) => part.startsWith("| English | 中文 |"));
+      .find((part) => part.startsWith("| English |"));
     assert.ok(table, file + " is missing its voice controls table");
     const actions = new Set();
     for (const row of table.split("\n").slice(2)) {
       const [, english, chinese] = row.split("|");
       const action = core.command(english);
       assert.ok(action, file + " has an unknown phrase " + english);
-      assert.equal(core.command(chinese), action, file + " mismatched " + row);
+      if (bilingual)
+        assert.equal(
+          core.command(chinese),
+          action,
+          file + " mismatched " + row,
+        );
       actions.add(action);
     }
     assert.deepEqual(
@@ -312,6 +317,25 @@ test("both READMEs cover the extension settings, commands and voice controls", (
         "note",
         "end",
       ]),
+    );
+  }
+});
+
+test("Interface strings and English documentation stay in English", () => {
+  for (const file of [
+    "extension.js",
+    "package.json",
+    "launcher/main.swift",
+    "native/main.swift",
+    "native/HeadphoneControls.swift",
+    "README.md",
+    "ARCHITECTURE.md",
+    "CHECKLIST.md",
+  ]) {
+    assert.doesNotMatch(
+      require("node:fs").readFileSync(file, "utf8"),
+      /\p{Script=Han}/u,
+      file,
     );
   }
 });

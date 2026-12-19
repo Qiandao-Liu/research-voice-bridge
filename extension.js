@@ -41,8 +41,14 @@ exports.activate = (ctx) => {
   function render() {
     bar.text =
       "$(mic) " +
-      (paused ? "朗读暂停" : speaking ? "朗读中" : audio ? state : "Voice") +
-      (reviews.size ? " · 审批" : turn ? " · " + stage : "");
+      (paused
+        ? "Speech paused"
+        : speaking
+          ? "Speaking"
+          : audio
+            ? state
+            : "Voice") +
+      (reviews.size ? " · Approval required" : turn ? " · " + stage : "");
     bar.tooltip = [route, state, model, effort, thread].join(" ");
     bar.command =
       "researchVoice." + (reviews.size ? "review" : audio ? "stop" : "start");
@@ -65,7 +71,7 @@ exports.activate = (ctx) => {
   }
   function fail(e) {
     print(String(e));
-    say("操作失败，请查看记录");
+    say("Something went wrong. Check the transcript.");
     win.showErrorMessage("Voice Bridge · " + e.message);
   }
   const run = (fn) => Promise.resolve().then(fn).catch(fail);
@@ -90,7 +96,7 @@ exports.activate = (ctx) => {
       process.arch !== "arm64" ||
       !v.workspace.isTrusted
     )
-      throw Error("请打开受信任的本机 Apple Silicon 工作区");
+      throw Error("Open a trusted local workspace on an Apple Silicon Mac.");
     if (connected) return connected;
     const s = (server = new Server(
       binary(),
@@ -180,16 +186,12 @@ exports.activate = (ctx) => {
     new Stream(say).push(text, true);
   }
   function status() {
+    const seconds = Math.floor((Date.now() - started) / 1000);
     const s = reviews.size
-      ? "等待屏幕审批"
+      ? "Waiting for approval in VS Code."
       : turn
-        ? stage +
-          "，已运行" +
-          Math.floor((Date.now() - started) / 1000) +
-          "秒，排队" +
-          queue.length +
-          "条"
-        : "当前没有运行中的任务";
+        ? `${stage}. ${seconds} ${seconds === 1 ? "second" : "seconds"} elapsed. ${queue.length} queued.`
+        : "No task is running.";
     say(s);
     print(s);
   }
@@ -204,7 +206,7 @@ exports.activate = (ctx) => {
     effort = list[Math.min(list.indexOf(effort) + 1, list.length - 1)];
     store.update("effort", effort);
     render();
-    say("下一轮推理强度 " + effort);
+    say("Reasoning effort for the next turn is " + effort);
   }
   async function input(text, voice = false) {
     if (voice) {
@@ -232,21 +234,21 @@ exports.activate = (ctx) => {
               ...notes,
               { thread, date: new Date().toISOString(), text: last },
             ]);
-            say("已记录上一次回复");
-          } else say("暂无结论");
+            say("Saved the last response to research notes.");
+          } else say("No response to save yet.");
           return;
         }
       }
     }
     await open();
     queue.push(text);
-    if (turn) return say("已排队");
+    if (turn) return say("Request queued.");
     await pump();
   }
   async function pump() {
     if (turn || !queue.length) return;
     turn = "starting";
-    stage = "推理中";
+    stage = "Thinking";
     started = Date.now();
     answer = "";
     muted = false;
@@ -255,7 +257,7 @@ exports.activate = (ctx) => {
     const text = queue.shift();
     print("You › " + text);
     print(model + " · " + effort);
-    say("开始处理");
+    say("Getting started.");
     render();
     try {
       const r = await server.call("turn/start", {
@@ -304,7 +306,7 @@ exports.activate = (ctx) => {
       ) {
         reviews.set(m.id, m);
         print("Pending › " + m.method);
-        say("等待屏幕审批");
+        say("Waiting for approval in VS Code.");
         render();
       } else
         server.send({
@@ -336,9 +338,9 @@ exports.activate = (ctx) => {
       case "item/started":
         if (
           ["commandExecution", "fileChange", "mcpToolCall"].includes(i.type) &&
-          stage !== "执行工具"
+          stage !== "Running a tool"
         ) {
-          stage = "执行工具";
+          stage = "Running a tool";
           if (!muted) say(stage);
         }
         break;
@@ -353,13 +355,13 @@ exports.activate = (ctx) => {
           last = i.text;
           print("Codex › " + last);
         } else if (i.type === "commandExecution") {
-          stage = "分析结果";
+          stage = "Analyzing results";
           print("Command › " + i.status + " " + i.command);
         }
         break;
       case "error":
         print(p.error.message);
-        stage = p.willRetry ? "网络或服务重试中" : "请求出错";
+        stage = p.willRetry ? "Retrying connection" : "Request failed";
         if (!muted) say(stage);
         break;
       case "turn/completed":
@@ -367,10 +369,10 @@ exports.activate = (ctx) => {
         if (!muted)
           say(
             p.turn.status === "completed"
-              ? "任务完成"
+              ? "Task complete."
               : p.turn.status === "interrupted"
-                ? "任务已中断"
-                : "任务失败",
+                ? "Task interrupted."
+                : "Task failed.",
           );
         turn = null;
         reviews.clear();
@@ -382,8 +384,8 @@ exports.activate = (ctx) => {
   }
   async function workspace() {
     const choice = await win.showQuickPick([
-      { label: "New research folder · 新建研究工作区", fresh: true },
-      { label: "Existing folder · 使用已有文件夹", fresh: false },
+      { label: "New research folder", fresh: true },
+      { label: "Existing folder", fresh: false },
     ]);
     if (!choice) return;
     let uri;
@@ -409,12 +411,12 @@ exports.activate = (ctx) => {
     const option = await win.showQuickPick(
       [
         {
-          label: "Head tilts only · 仅侧倾（推荐，不占媒体键）",
+          label: "Head tilts only (recommended, leaves media keys free)",
           mode: "tilts",
         },
-        { label: "Presses only · 仅按压", mode: "presses" },
-        { label: "Presses and head tilts · 按压和侧倾", mode: "both" },
-        { label: "Off · 关闭", mode: "off" },
+        { label: "Presses only", mode: "presses" },
+        { label: "Presses and head tilts", mode: "both" },
+        { label: "Off", mode: "off" },
       ],
       {
         title:
@@ -445,7 +447,7 @@ exports.activate = (ctx) => {
     if (!cwd) return workspace();
     await open();
     if (audio) return;
-    state = "授权或连接中";
+    state = "Connecting…";
     const a = (audio = pipe(
       ctx.asAbsolutePath("Voice.app/Contents/MacOS/Voice"),
       [],
@@ -506,7 +508,7 @@ exports.activate = (ctx) => {
   }
   async function change(fresh) {
     await connect();
-    if (turn || opening) throw Error("请等待当前轮完成");
+    if (turn || opening) throw Error("Wait for the current turn to finish.");
     let id = null;
     if (!fresh) {
       const r = await server.call("thread/list", {

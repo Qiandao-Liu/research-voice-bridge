@@ -1,27 +1,27 @@
-# 验收记录
+# Verification checklist
 
-- [x] 本机 CLI ChatGPT、动态模型和档位、真实只读请求、重启服务恢复文字历史。
-- [x] 模拟十轮、停止朗读与取消分离、排队、人工拒绝、分片过滤。
-- [x] 本机默认输入输出探测到 AirPods Pro。Swift arm64 编译和签名校验。
-- [ ] 安装后首次授权，分别拒绝和重新授权，确认无本地语言包时不切换云识别。
-- [ ] 实际佩戴耳机十轮免手操作。中文、英文、混合术语、停顿 1 秒和 3 秒。检查无回声提交、重复及丢尾。再试按键模式。
-- [ ] 长回答首句提前朗读，测试代码、路径、JSON、日志过滤并核对完整文本。过滤是启发式，行内嵌套标记和未标注日志可能漏读。
-- [ ] 运行只读小实验，例如让 Codex 用 Python 计算 1 到 100 的平方和，核对 338350。若请求审批，在屏幕审核。测试状态、打断、继续、取消和拒绝，确认一次拒绝不会被自动重试。
-- [ ] 移除耳机、重新连接并重选输入输出，确认暂停恢复。最小化、切后台、锁屏各试一次，注意锁屏时可能仍监听。合盖和睡眠时不期待运行，唤醒核对任务后再提交。
-- [ ] 断网恢复、额度不足、服务进程退出、长时间空闲及两小时运行，检查错误提示、资源占用和是否重复提交。
+- [x] Verify CLI ChatGPT sign-in, dynamic models and effort levels, a live read-only request and history recovery after restarting the service.
+- [x] Simulate ten turns, independent speech and task interruption, queueing, manual denial and filtering across chunks.
+- [x] Detect AirPods Pro as the default input and output. Build and verify the signed arm64 Swift helper.
+- [ ] Grant, deny and restore permissions after installation. Confirm missing language packs never trigger cloud recognition.
+- [ ] Run ten hands-free turns wearing headphones. Try Mandarin, English, mixed terminology and pauses of one and three seconds. Check for echoes, duplicates and clipped endings. Repeat with push-to-talk.
+- [ ] Verify early playback of the first sentence of a long reply. Compare filtered code, paths, JSON and logs with the full transcript. Nested inline markup and unlabeled logs may escape filtering.
+- [ ] Ask Codex to calculate the sum of squares from 1 through 100 in Python. Expect 338350. Review any approval on screen. Test status, interruption, resume, cancellation and denial. Confirm denied requests never retry automatically.
+- [ ] Disconnect and reconnect headphones, reselect both devices and check pause and recovery. Test minimized, background and locked sessions. Listening may continue while locked. Expect suspension during sleep or lid closure. Check task state on wake before resubmitting.
+- [ ] Test network recovery, exhausted quota, service exit, extended idle time and a two-hour session. Check errors, resource use and duplicate submissions.
 
-下一步优先验证 TCC 授权与蓝牙长运行，增加可选多语 Whisper、回声消除、逐命令预算策略、长历史分页及独立实验进度适配器。当前仅跟踪 Codex 轮次和工具事件，不监控脱离会话的外部进程。
+Prioritize macOS permission checks and extended Bluetooth sessions. Future options include multilingual Whisper, echo cancellation, per-command budgets, history pagination and separate experiment progress tracking. Currently the bridge tracks Codex turns and tool events only. Detached external processes are outside its scope.
 
-## AirPods 控制
+## AirPods controls
 
-- [x] 模拟媒体指令和重力传感器序列，检查方向、短暂抖动、长时间侧倾、数据中断、冷却时间及禁用状态。
-- [ ] 在 AirPods Pro 上分别测试左右耳单按暂停与继续、双按停止朗读、三按重读。确认 Codex 任务在继续、审批仍需手动确认。
-- [ ] 检查首次运动授权、拒绝授权后仅用按压、左右侧倾后回正、走动误触、动作重映射和手动录音期间忽略手势。
-- [ ] 测试播放音乐时的媒体指令路由、耳机断开重连、切到扬声器、关闭控制和退出语音后的资源释放。确认系统“正在播放”没有对话内容。
+- [x] Simulate media events and gravity sequences covering direction, jitter, sustained tilt, data loss, cooldown and disabled controls.
+- [ ] Test each AirPod during playback. Single press pauses or resumes, double press stops speech and triple press repeats. Verify Codex continues and approvals remain manual.
+- [ ] Test initial motion permission, presses after denial, tilting both ways and returning upright, accidental triggers while walking, remapping and gesture suppression during manual recording.
+- [ ] Check media routing during music, reconnection, speaker switching and cleanup when disabling controls or exiting voice mode. Verify Now Playing contains no conversation text.
 
-## 0.3 本机混说与启动器
+## Local mixed speech and launcher (0.3)
 
-- [x] 使用合成语音检查本机中英混合、中文控制短语及纯英文解码，验证 16/48 kHz 输入。包括 smoke test 和 accuracy 的句子识别成功，Python 和 gradient descent 在部分样本中误识别。
-- [ ] 用真人 AirPods 测试安静和室外、手动提交、22 秒以上长句、切换 Apple 模式、短口令及噪声误触。
-- [ ] 在另一台未安装开发工具的 Mac 上用 Finder 测试首次启动、已有项目、新建目录、升级和权限提示。
-- [ ] 运行音乐 App 时检查媒体键归属，验证仅侧倾模式不注册媒体键。
+- [x] Test synthetic mixed speech, Mandarin commands and English at 16 and 48 kHz. Sentences containing “smoke test” and “accuracy” succeeded. Some samples misrecognized “Python” and “gradient descent”.
+- [ ] Test real AirPods speech indoors and outdoors, manual submission, utterances over 22 seconds, switching to Apple Speech, short commands and false triggers in noise.
+- [ ] On another Mac without developer tools, test first launch from Finder, existing and new folders, upgrades and permission prompts.
+- [ ] Verify media key ownership while Music runs and confirm tilt-only mode registers no media keys.
