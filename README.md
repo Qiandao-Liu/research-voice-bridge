@@ -12,7 +12,11 @@ Experimental · Apple Silicon · macOS 14+ · [Quick start](#open-without-a-term
 
 ## Voice controls
 
-**Start once.** Click **Voice** or press **⌘⌥V** or **⌘⇧⌥V**. Speak when you see `Listening · Hands-free`. Think for as long as you like. Pauses add text to a local draft and **never send it**. Say **“confirm and send”** or **“send draft”** on its own or at the end of your request. The bridge removes the command and sends the combined draft.
+**Start once.** Click **Voice** or press **⌘⌥V** or **⌘⇧⌥V**. Complete or skip the first-time setup. Speak when you see `Listening · Hands-free`. Think for as long as you like. Pauses add text to a local draft and **never send it**. Say **“confirm and send”** or **“send draft”** on its own or at the end of your request. The bridge removes the command and sends the combined draft.
+
+**Teach the bridge your pronunciation.** On your first hands-free start with `mixed`, click **Begin**. Say **Send draft**, **Discard draft**, **Pause reading**, **Resume reading** and **Confirm and send** three times each. Wait for the next prompt between takes. You can skip individual commands or the whole setup. Click **Save and continue** to start listening.
+
+Say trained commands **on their own** so the bridge can compare the sound and transcript with your examples. Commands attached to a longer request, Mandarin commands, Apple Speech and push-to-talk still use regular transcription. If you switch microphones, stop voice mode and run `Set up voice commands` to replace your profile. `Reset voice profile` deletes it and brings back setup on the next eligible start.
 
 **Interrupt naturally.** With matching headphones, speaking pauses the reply. Keep talking to add to your draft, or say **“resume reading”** to pick up where you left off. Sending a new question ends the old playback. Say **“end voice mode”** to stop and discard the draft. With speakers and an empty device setting, listening resumes after playback.
 
@@ -37,7 +41,7 @@ Reserve “confirm and send” and “send draft” at the end of a sentence for
 | save this idea | Save the last complete reply in workspace state. Open `Show research notes` to read it. |
 | end voice mode | Stop listening and playback. Active and queued tasks can still run. |
 
-**Listen for feedback.** One short note means the bridge recognized your send command and is preparing the text. Two rising notes mean Codex accepted the request. A quiet pulse every 12 seconds means it is still thinking. A falling pair signals a pause when you interrupt. A lower pair signals a problem. If you see “Not sent”, check the draft and say “confirm and send” separately. Common isolated mishearings such as “sand draft” trigger a retry prompt and stay out of the draft. Queued requests get the acceptance sound only when they start.
+**Listen for feedback.** One short note means the bridge recognized your send command and is preparing the text. Two rising notes mean Codex accepted the request. A quiet pulse every 12 seconds means it is still thinking. A falling pair signals a pause when you interrupt. A lower pair signals a problem. If you see “Not sent”, check the draft and say “confirm and send” separately. Without a confident personalized match, common isolated mishearings such as “sand draft” or “this guy draft” trigger a retry prompt and stay out of the draft. Queued requests get the acceptance sound only when they start.
 
 ## AirPods controls (experimental)
 
@@ -149,6 +153,7 @@ Search for `researchVoice` in **User Settings**. Stop and restart voice mode aft
 
 - The default sandbox is `read-only` with the `untrusted` approval policy. If you see `Approval required`, click **Show VS Code** in the chat, then click the approval indicator in the VS Code status bar or run `Review pending approval`. Queued messages wait until the current task finishes. Check the command, directory and reason before choosing **Approve once** or **Decline**. Voice cannot approve actions. Only command and file change requests sent by Codex are shown.
 - Enable `researchVoice.workspaceWrite` only in a project where unattended file edits and deletions are acceptable. Run `Developer: Reload Window` after changing it. This is a user setting that can affect other workspaces. Turn it off and reload when finished.
+- Practice never enters your draft or goes to Codex. The extension saves acoustic features and hashes of recognized phrases in VS Code’s local extension storage, shared across projects on this Mac. It keeps no recordings. Matching can make mistakes and does not verify who is speaking.
 - Transcriptions appear in local output. Keep secrets out of speech and review tool access, including MCP and network access.
 - Speech recognition and output filtering can make mistakes. Verify commands, results and logs. There is no independent spending limit or dangerous-action detector. Avoid unattended costly or destructive tasks. Turn voice mode off before driving.
 

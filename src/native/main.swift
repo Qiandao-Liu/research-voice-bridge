@@ -37,6 +37,8 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     cues.play(name, volume: (cfg["volume"] as? NSNumber)?.floatValue ?? 1)
   }
   var cfg = Message()
+  var calibration: Calibration?
+  var profile: VoiceProfile?
   var mixed: MixedRecognizer?
   var buffer = SpeechBuffer()
   var pieces = ""
@@ -56,6 +58,14 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
   var silence = 0.8
   var pendingTranscripts = 0
   func status(_ s: String) {
+    if let calibration {
+      switch s {
+      case "Listening · Hands-free": calibration.status = "Listening"
+      case "Hearing you · Drafting": calibration.status = "Hearing you…"
+      default: calibration.status = s
+      }
+      return
+    }
     if lastStatus != s {
       lastStatus = s
       emit("state", s)
@@ -73,6 +83,9 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
         return
       }
       mixed = recognizer
+      if !manual, calibration == nil, let path = m["profilePath"] as? String {
+        profile = VoiceProfile.load(path)
+      }
     }
     let localOnly = mixed != nil
     AVCaptureDevice.requestAccess(for: .audio) { ok in
@@ -97,6 +110,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
   }
   func reset() {
     if !pieces.isEmpty || !partial.isEmpty || !accumulated.isEmpty { emit("preview", "") }
+    calibration?.busy = false
     generation += 1
     pendingTranscripts = 0
     buffer = SpeechBuffer()
@@ -125,12 +139,30 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     let part = buffer.take(final: final)
     let token = generation
     if !final { activity?.reset() }
+    if let wizard = calibration {
+      guard wizard.collecting, !wizard.busy else { return }
+      wizard.busy = true
+      status("Checking…")
+      decoding.async {
+        let text =
+          final && !part.continuing && part.samples.count < part.rate * 5
+          ? mixed.decode(part.samples, rate: part.rate) : ""
+        let sample = VoiceSample(part.samples, rate: part.rate, transcript: text)
+        DispatchQueue.main.async {
+          guard token == self.generation else { return }
+          wizard.accept(sample, transcript: text)
+        }
+      }
+      return
+    }
+    let templates = final && !part.continuing ? profile : nil
     if final {
       pendingTranscripts += 1
       if !manual { status("Transcribing draft…") }
     }
     decoding.async {
-      let text = part.detected ? mixed.decode(part.samples, rate: part.rate) : ""
+      let raw = part.detected ? mixed.decode(part.samples, rate: part.rate) : ""
+      let text = templates?.correct(raw, pcm: part.samples, rate: part.rate) ?? raw
       DispatchQueue.main.async {
         guard token == self.generation else { return }
         if !text.isEmpty { self.pieces += (self.pieces.isEmpty ? "" : " ") + text }
@@ -184,6 +216,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     }
   }
   func receive(_ chunk: [Float]) {
+    if calibration?.busy == true { return }
     let boundary: SpeechBuffer.Boundary
     if let activity {
       let active = activity.speech(chunk)
@@ -391,6 +424,19 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
   }
   func command(_ m: Message) {
     switch m["op"] as? String {
+    case "calibrate":
+      guard let path = m["profilePath"] as? String, let directory = m["modelDirectory"] as? String
+      else { return }
+      let wizard = Calibration(path: path, first: m["first"] as? Bool == true)
+      calibration = wizard
+      wizard.begin = { [weak self] in
+        self?.start(["modelDirectory": directory, "device": m["device"] as? String ?? "AirPods"])
+      }
+      wizard.resetCapture = { [weak self, weak wizard] in
+        self?.reset()
+        if wizard?.collecting != true { self?.ready = false }
+      }
+      wizard.show()
     case "start": start(m)
     case "stop": stop()
     case "cue": if let name = m["name"] as? String { cue(name) }

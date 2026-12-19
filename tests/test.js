@@ -71,6 +71,22 @@ test("Misheard send attempts are never confirmations or standalone draft fragmen
     body: "分析结果",
   });
 });
+test("uncertain discard keeps the draft and prompts for a retry", () => {
+  for (const text of [
+    "Dis car draftra, this car draftraft. This guy draft. This guy d.",
+    "This guy draft.",
+  ]) {
+    assert.deepEqual(core.spokenInput(text), {
+      action: "retryDiscard",
+      body: "",
+    });
+  }
+  assert.equal(core.spokenInput("Discard draft.").action, "discard");
+  assert.equal(
+    core.spokenInput("Discuss this guy draft.").body,
+    "Discuss this guy draft.",
+  );
+});
 test("least privilege", () => {
   for (const w of [false, true]) {
     const p = core.policy("/tmp", "dynamic", w);
@@ -126,7 +142,12 @@ test(
   },
 );
 
-test("simulated 10 rounds, interruption, queue, approvals, recovery", async () => {
+test("simulated 10 rounds, interruption, queue, approvals, recovery", async (t) => {
+  const fs = require("node:fs");
+  const storage = fs.mkdtempSync(
+    require("node:path").join(require("node:os").tmpdir(), "voice-setup-"),
+  );
+  t.after(() => fs.rmSync(storage, { recursive: true, force: true }));
   const commands = {},
     calls = [],
     spoken = [],
@@ -240,6 +261,7 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
   mod._load = orig;
   ext.activate({
     asAbsolutePath: (x) => x,
+    globalStorageUri: { fsPath: storage },
     subscriptions: subs,
     workspaceState: {
       get: (k, d) => state.get(k) ?? d,
@@ -247,8 +269,28 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
     },
   });
   await commands.toggle();
+  const onboarding = spoken.shift();
+  assert.equal(onboarding.op, "calibrate");
+  assert.equal(onboarding.first, true);
+  const practice = hear;
+  practice({ text: "Test the code. Send draft." });
+  await commands.start();
+  assert.equal(spoken.length, 0);
+  assert.equal(calls.length, 0);
+  assert.equal(snapshot().draft, "");
+  fs.writeFileSync(onboarding.profilePath, '{"samples":{}}');
+  practice({ setup: "saved" });
+  await tick();
+  practice({ text: "discard draft" });
+  assert.equal(spoken[0].profilePath, onboarding.profilePath);
   assert.equal(spoken[0].modelDirectory, "offline");
   assert.equal(spoken[0].manual, false);
+  hear({ text: "Keep this question" });
+  hear({ text: "This guy draft." });
+  assert.equal(snapshot().draft, "Keep this question");
+  assert.match(snapshot().retryHint, /Draft kept/);
+  hear({ text: "Discard draft." });
+  assert.equal(snapshot().draft, "");
   const done = () => event("turn/completed", { turn: { status: "completed" } });
   for (let n = 0; n < 10; n++) {
     hear({ text: "讨论 hypothesis " + n });
@@ -443,6 +485,23 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
   assert.deepEqual(spoken.at(-1), { op: "hold" });
   await commands.hold();
   assert.deepEqual(spoken.at(-1), { op: "hold" });
+  await commands.stop();
+  await commands.calibrate();
+  assert.equal(spoken.at(-1).first, false);
+  hear({ setup: "cancelled" });
+  await commands.resetVoice();
+  assert.ok(fs.existsSync(onboarding.profilePath));
+  vscode.window.showWarningMessage = () => "Delete";
+  await commands.resetVoice();
+  assert.ok(!fs.existsSync(onboarding.profilePath));
+  settings.manual = false;
+  settings.recognizer = "mixed";
+  await commands.start();
+  assert.equal(spoken.at(-1).op, "calibrate");
+  fs.writeFileSync(onboarding.profilePath, '{"samples":{}}');
+  hear({ setup: "skipped" });
+  await tick();
+  assert.equal(spoken.at(-1).op, "start");
   await commands.stop();
   const opened = [];
   vscode.window.showQuickPick = (items) => items.find((x) => x.fresh === false);

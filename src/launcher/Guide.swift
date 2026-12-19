@@ -42,7 +42,7 @@ struct LauncherGuide: View {
           Divider()
           row(
             "mic.fill", "Click Voice in VS Code or press ⌘⌥V",
-            "Allow microphone access. When you see Listening, try saying “How can I test for data leakage?”"
+            "On first use, say each command three times or skip setup. Allow mic access and wait for Listening."
           )
           Divider()
           row(

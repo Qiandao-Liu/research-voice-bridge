@@ -184,7 +184,12 @@ function sendSuffix(text) {
 // isolated attempts. Preserve ordinary prose such as "review the sent draft".
 const nearSend =
   /\b(?:(?:sent|scent|centent|sand|sender)\s+draft|sent\s+drift|sendrift|confirm\s+and\s+sent)[\s.,!?。！？]*$/iu;
+// Keep isolated failed discard attempts out of drafts. Never erase on text similarity.
+const nearDiscard =
+  /^(?:(?:dis|this|disk)\s*(?:car|card|guy|guard)\s*(?:d|dra[fv]t(?:ra|raft)?|drift)[\s.,!?。！？]*)+$/iu;
 function spokenInput(text) {
+  if (!command(text) && nearDiscard.test(text.trim()))
+    return { action: "retryDiscard", body: "" };
   const prefix = sendSuffix(text);
   let body = prefix ?? text;
   const retry = prefix === undefined && nearSend.test(body);

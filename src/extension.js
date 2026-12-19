@@ -72,7 +72,7 @@ exports.activate = (ctx) => {
           .join("\n"),
       ),
       approval: reviews.size > 0,
-      retryHint: notice.startsWith("Not sent") ? notice : "",
+      retryHint: /^(Not sent|Draft kept)/.test(notice) ? notice : "",
       status: reviews.size
         ? "Approval required in VS Code"
         : notice ||
@@ -118,7 +118,12 @@ exports.activate = (ctx) => {
     render();
   }
   let currentPrompt;
-  let audio,
+  const profilePath = path.join(
+    ctx.globalStorageUri.fsPath,
+    "voice-commands-v1.json",
+  );
+  let training,
+    audio,
     server,
     connected,
     thread,
@@ -203,6 +208,9 @@ exports.activate = (ctx) => {
     audio?.send({ op: "stop" });
   }
   function stop() {
+    const wizard = training;
+    training = null;
+    wizard?.kill();
     const a = audio;
     audio = null;
     a?.kill();
@@ -232,7 +240,7 @@ exports.activate = (ctx) => {
   }
   const levels = (m) =>
     m.supportedReasoningEfforts.map((x) => x.reasoningEffort);
-  async function connect() {
+  function checkWorkspace() {
     if (
       !cwd ||
       v.env.remoteName ||
@@ -241,6 +249,9 @@ exports.activate = (ctx) => {
       !v.workspace.isTrusted
     )
       throw Error("Open a trusted local workspace on an Apple Silicon Mac.");
+  }
+  async function connect() {
+    checkWorkspace();
     if (connected) return connected;
     const s = (server = new Server(
       binary(),
@@ -371,8 +382,12 @@ exports.activate = (ctx) => {
         render();
       }
       switch (action) {
+        case "retryDiscard":
         case "retry":
-          notice = "Not sent · Check the draft and say “confirm and send”";
+          notice =
+            action === "retryDiscard"
+              ? "Draft kept · Say “discard draft” on its own"
+              : "Not sent · Check the draft and say “confirm and send”";
           cue("error");
           render();
           return;
@@ -658,10 +673,68 @@ exports.activate = (ctx) => {
     if (action === "status") status();
     else if (action === "repeat") speakText(last);
   }
+  function requireIdle() {
+    if (audio || training)
+      throw Error(
+        "Finish setup or stop voice mode first. Send any draft you want to keep before stopping.",
+      );
+  }
+  function calibrate(first = false) {
+    checkWorkspace();
+    requireIdle();
+    fs.mkdirSync(path.dirname(profilePath), { recursive: true, mode: 0o700 });
+    // This process has no path to input(), draft handling, or the Codex server.
+    const wizard = (training = pipe(
+      ctx.asAbsolutePath("Voice.app/Contents/MacOS/Voice"),
+      [],
+      cwd,
+      (m) => {
+        if (training !== wizard || (!m.setup && !m.error)) return;
+        training = null;
+        wizard.kill();
+        if (m.error) return fail(Error(m.error));
+        if (first && ["skipped", "saved"].includes(m.setup)) return run(start);
+        if (m.setup === "saved")
+          win.showInformationMessage(
+            "Voice Bridge · Voice profile saved. Start listening to use it.",
+          );
+      },
+      (e) => {
+        if (training !== wizard) return;
+        training = null;
+        fail(Error("Voice setup " + e));
+      },
+    ));
+    wizard.send({
+      op: "calibrate",
+      first,
+      profilePath,
+      modelDirectory: ctx.asAbsolutePath("offline"),
+      device: cfg("device"),
+    });
+  }
+  async function resetVoice() {
+    requireIdle();
+    const answer = await win.showWarningMessage(
+      "Delete the local voice profile? Setup will appear next time you start hands-free listening.",
+      { modal: true },
+      "Delete",
+    );
+    if (answer !== "Delete") return;
+    requireIdle();
+    fs.rmSync(profilePath, { force: true });
+  }
   async function start() {
     if (!cwd) return workspace();
+    if (training || audio) return;
+    if (
+      !cfg("manual") &&
+      cfg("recognizer") === "mixed" &&
+      !fs.existsSync(profilePath)
+    )
+      return calibrate(true);
     await open();
-    if (audio) return;
+    if (audio || training) return;
     notice = "";
     state = "Connecting…";
     const a = (audio = pipe(
@@ -703,6 +776,7 @@ exports.activate = (ctx) => {
     ));
     a.send({
       op: "start",
+      profilePath,
       manual: cfg("manual"),
       soundCues: cfg("soundCues") !== false,
       modelDirectory:
@@ -756,6 +830,8 @@ exports.activate = (ctx) => {
     workspace,
     toggle: () => (audio ? stop() : start()),
     airPods: configureAirPods,
+    calibrate,
+    resetVoice,
     start,
     stop,
     status,
