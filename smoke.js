@@ -12,6 +12,7 @@ const fake = {
   workspace: {
     workspaceFolders: [{ uri: { fsPath: cwd } }],
     isTrusted: true,
+    onDidChangeConfiguration() {},
     getConfiguration: () => ({ get: () => undefined }),
   },
   env: {},

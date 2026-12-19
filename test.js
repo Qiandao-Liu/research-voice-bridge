@@ -27,6 +27,45 @@ test("least privilege", () => {
     assert.equal(p.approvalsReviewer, "user");
   }
 });
+test("headphone actions are opt-in, mode-specific and local only", () => {
+  const action = core.gestureAction;
+  assert.equal(action("off", "next"), undefined);
+  assert.equal(action("presses", "tiltLeft"), undefined);
+  assert.equal(action("tilts", "previous"), undefined);
+  assert.equal(action("presses", "next"), "mute");
+  assert.equal(action("presses", "previous"), "repeat");
+  assert.equal(action("tilts", "tiltLeft"), "repeat");
+  assert.equal(action("tilts", "tiltRight"), "status");
+  assert.equal(action("both", "tiltLeft", { tiltLeft: "mute" }), "mute");
+  assert.equal(action("both", "next", { next: "none" }), undefined);
+  assert.equal(action("both", "next", { next: "cancel" }), undefined);
+  assert.equal(action("both", "approve", { approve: "status" }), undefined);
+});
+
+test(
+  "native tilt recognition handles motion, timing and cooldown",
+  { skip: process.platform !== "darwin" },
+  () => {
+    const fs = require("node:fs"),
+      path = require("node:path"),
+      { execFileSync } = require("node:child_process");
+    const tmp = fs.mkdtempSync(
+      path.join(require("node:os").tmpdir(), "bridge-motion-"),
+    );
+    const bin = path.join(tmp, "test-tilts");
+    try {
+      execFileSync(
+        "swiftc",
+        ["native/TiltDetector.swift", "native/tests/main.swift", "-o", bin],
+        { cwd: __dirname },
+      );
+      execFileSync(bin);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  },
+);
+
 test("simulated 10 rounds, interruption, queue, approvals, recovery", async () => {
   const commands = {},
     calls = [],
@@ -34,7 +73,9 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
     responses = [],
     state = new Map(),
     subs = [];
-  let event, hear;
+  let event, hear, changeSettings;
+  const settings = { terms: "Codex", airPodsControls: "off" };
+  const bar = { show() {} };
   const tick = () => new Promise((r) => setImmediate(r));
   class Fake {
     constructor(b, c, on) {
@@ -72,16 +113,27 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
     workspace: {
       workspaceFolders: [{ uri: { fsPath: process.cwd() } }],
       isTrusted: true,
+      onDidChangeConfiguration(cb) {
+        changeSettings = cb;
+      },
       getConfiguration: () => ({
-        get: (k) => (k === "terms" ? "Codex" : undefined),
+        get: (k) => settings[k],
+        update: (k, value) => {
+          settings[k] = value;
+          changeSettings({
+            affectsConfiguration: (name) => name === "researchVoice." + k,
+          });
+        },
       }),
     },
     env: {},
     extensions: { getExtension() {} },
     StatusBarAlignment: {},
+    ConfigurationTarget: { Global: 1 },
     window: {
       createOutputChannel: () => ({ appendLine() {} }),
-      createStatusBarItem: () => ({ show() {} }),
+      createStatusBarItem: () => bar,
+      showQuickPick: (items) => items.find((x) => x.mode === "both"),
       showWarningMessage: () => "Decline",
       showErrorMessage: assert.fail,
     },
@@ -126,17 +178,39 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
     await tick();
   }
   assert.equal(calls.filter((x) => x.method === "turn/start").length, 10);
+  assert.equal(spoken[0].airPodsControls, "off");
+  const before = spoken.length;
+  hear({ gesture: "previous" });
+  assert.equal(spoken.length, before);
+  await commands.airPods();
+  assert.deepEqual(spoken.at(-1), { op: "controls", mode: "both" });
+  hear({ speaking: "paused" });
+  assert.match(bar.text, /朗读暂停/);
+  hear({ speaking: "yes" });
+  assert.match(bar.text, /朗读中/);
+  const requestCount = calls.length;
+  hear({ gesture: "previous" });
+  assert.equal(spoken.at(-1).text, "有证据。");
+  hear({ gesture: "tiltRight" });
+  assert.equal(spoken.at(-1).text, "当前没有运行中的任务");
+  assert.equal(calls.length, requestCount);
   hear({ text: "increase reasoning effort" });
   await tick();
   hear({ text: "test" });
   await tick();
   assert.equal(calls.at(-1).p.effort, "xhigh");
+  hear({ gesture: "next" });
+  assert.deepEqual(spoken.at(-1), { op: "stop" });
+  event("item/agentMessage/delta", { itemId: "quiet", delta: "静音。" });
+  assert.deepEqual(spoken.at(-1), { op: "stop" });
   hear({ barge: "yes" });
   hear({ text: "停止播报" });
   await tick();
   assert.equal(spoken.at(-1).op, "stop");
   assert(!calls.some((x) => x.method === "turn/interrupt"));
   event("item/commandExecution/requestApproval", {}, 42);
+  hear({ gesture: "tiltRight" });
+  assert.equal(spoken.at(-1).text, "等待屏幕审批");
   assert.equal(responses.length, 0);
   await commands.review();
   assert.equal(responses[0].result.decision, "decline");
@@ -151,6 +225,9 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
   assert.equal(calls.at(-1).method, "turn/interrupt");
   done();
   await commands.stop();
+  const end = spoken.length;
+  hear({ gesture: "previous" });
+  assert.equal(spoken.length, end);
 });
 
 test("both READMEs cover the extension settings, commands and voice controls", () => {

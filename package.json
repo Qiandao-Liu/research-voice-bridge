@@ -6,7 +6,7 @@
     "type": "git",
     "url": "https://github.com/Qiandao-Liu/research-voice-bridge.git"
   },
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "local-research",
   "engines": {
     "vscode": "^1.96.0"
@@ -86,6 +86,10 @@
       {
         "command": "researchVoice.notes",
         "title": "Voice Bridge: Show research notes"
+      },
+      {
+        "command": "researchVoice.airPods",
+        "title": "Voice Bridge: Configure AirPods controls"
       }
     ],
     "keybindings": [
@@ -175,6 +179,68 @@
           "default": false,
           "description": "Allow sandboxed workspace writes for new connections. File edits can occur without prompts.",
           "scope": "application"
+        },
+        "researchVoice.airPodsControls": {
+          "type": "string",
+          "enum": [
+            "off",
+            "presses",
+            "tilts",
+            "both"
+          ],
+          "default": "off",
+          "scope": "application",
+          "description": "Optional media buttons and head tilts during voice mode. Requires matched input and output devices. Media buttons can also come from keyboards. Tilts require Motion access."
+        },
+        "researchVoice.gestureActions": {
+          "type": "object",
+          "scope": "application",
+          "default": {
+            "next": "mute",
+            "previous": "repeat",
+            "tiltLeft": "repeat",
+            "tiltRight": "status"
+          },
+          "additionalProperties": false,
+          "properties": {
+            "next": {
+              "type": "string",
+              "enum": [
+                "mute",
+                "repeat",
+                "status",
+                "none"
+              ]
+            },
+            "previous": {
+              "type": "string",
+              "enum": [
+                "mute",
+                "repeat",
+                "status",
+                "none"
+              ]
+            },
+            "tiltLeft": {
+              "type": "string",
+              "enum": [
+                "mute",
+                "repeat",
+                "status",
+                "none"
+              ]
+            },
+            "tiltRight": {
+              "type": "string",
+              "enum": [
+                "mute",
+                "repeat",
+                "status",
+                "none"
+              ]
+            }
+          },
+          "description": "Map next/previous media commands and head tilts to local actions. Play/pause always controls speech playback."
         }
       }
     }

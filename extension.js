@@ -1,7 +1,14 @@
 const v = require("vscode"),
   fs = require("node:fs"),
   path = require("node:path");
-const { Server, pipe, command, Stream, policy } = require("./core");
+const {
+  Server,
+  pipe,
+  command,
+  Stream,
+  policy,
+  gestureAction,
+} = require("./core");
 exports.activate = (ctx) => {
   const win = v.window,
     store = ctx.workspaceState,
@@ -21,6 +28,7 @@ exports.activate = (ctx) => {
     route = "",
     state = "",
     speaking = false,
+    paused = false,
     muted = false,
     last = "",
     answer = "",
@@ -33,7 +41,7 @@ exports.activate = (ctx) => {
   function render() {
     bar.text =
       "$(mic) " +
-      (speaking ? "朗读中" : audio ? state : "Voice") +
+      (paused ? "朗读暂停" : speaking ? "朗读中" : audio ? state : "Voice") +
       (reviews.size ? " · 审批" : turn ? " · " + stage : "");
     bar.tooltip = [route, state, model, effort, thread].join(" ");
     bar.command =
@@ -51,7 +59,7 @@ exports.activate = (ctx) => {
     const a = audio;
     audio = null;
     a?.kill();
-    speaking = false;
+    speaking = paused = false;
     state = "";
     render();
   }
@@ -372,6 +380,39 @@ exports.activate = (ctx) => {
     }
     render();
   }
+  async function configureAirPods() {
+    const option = await win.showQuickPick(
+      [
+        { label: "Presses only · 仅按压", mode: "presses" },
+        { label: "Head tilts only · 仅侧倾", mode: "tilts" },
+        { label: "Presses and head tilts · 按压和侧倾", mode: "both" },
+        { label: "Off · 关闭", mode: "off" },
+      ],
+      {
+        title:
+          "AirPods · Media keys can affect playback. Head tilts require Motion access.",
+      },
+    );
+    if (!option) return;
+    await v.workspace
+      .getConfiguration("researchVoice")
+      .update("airPodsControls", option.mode, v.ConfigurationTarget.Global);
+  }
+  function gesture(event) {
+    const action = gestureAction(
+      cfg("airPodsControls"),
+      event,
+      cfg("gestureActions"),
+    );
+    if (!action) return;
+    print("AirPods › " + event + " → " + action);
+    if (action === "mute") return mute();
+    if (action === "repeat" && !last) return;
+    // Replace queued speech so the requested information is heard immediately.
+    audio.send({ op: "stop" });
+    if (action === "status") status();
+    else if (action === "repeat") speakText(last);
+  }
   async function start() {
     await open();
     if (audio) return;
@@ -394,7 +435,12 @@ exports.activate = (ctx) => {
           state = m.state;
           print(state);
         }
-        if (m.speaking) speaking = m.speaking === "yes";
+        if (m.speaking) {
+          paused = m.speaking === "paused";
+          speaking = m.speaking === "yes";
+        }
+        if (m.controls) print("AirPods › " + m.controls);
+        if (m.gesture) gesture(m.gesture);
         if (m.barge) mute();
         if (m.text) run(() => input(m.text, true));
         render();
@@ -411,6 +457,7 @@ exports.activate = (ctx) => {
       ...Object.fromEntries(
         [
           "device",
+          "airPodsControls",
           "locale",
           "silence",
           "manual",
@@ -452,6 +499,7 @@ exports.activate = (ctx) => {
     await open(id);
   }
   const actions = {
+    airPods: configureAirPods,
     start,
     stop,
     status,
@@ -504,6 +552,13 @@ exports.activate = (ctx) => {
     ctx.subscriptions.push(
       v.commands.registerCommand("researchVoice." + key, () => run(fn)),
     );
+  ctx.subscriptions.push(
+    v.workspace.onDidChangeConfiguration((change) => {
+      if (change.affectsConfiguration("researchVoice.airPodsControls")) {
+        audio?.send({ op: "controls", mode: cfg("airPodsControls") });
+      }
+    }),
+  );
   ctx.subscriptions.push(log, bar, {
     dispose() {
       stop();

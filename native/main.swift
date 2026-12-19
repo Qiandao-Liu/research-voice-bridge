@@ -32,6 +32,8 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
   var task: SFSpeechRecognitionTask?
   var recognizer: SFSpeechRecognizer?
   var generation = 0
+  var controls: HeadphoneControls?
+  var paused = false
   var ready = false, manual = false, held = false, speaking = false
   var route = "", partial = "", lastStatus = ""
   var changed = Date(), began = Date(), retry = Date()
@@ -150,12 +152,38 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
       retry = Date().addingTimeInterval(2)
     }
   }
+  func headphoneEvent(_ event: String) {
+    // Recheck the route in case it changed between timer ticks.
+    let input = device(kAudioHardwarePropertyDefaultInputDevice)
+    let output = device(kAudioHardwarePropertyDefaultOutputDevice)
+    guard controls != nil, input + " → " + output == route, !held else { return }
+    switch event {
+    case "toggle", "play", "pause":
+      guard speaking else { return }
+      let pause = event == "toggle" ? !paused : event == "pause"
+      guard pause != paused else { return }
+      let changed = pause ? synth.pauseSpeaking(at: .immediate) : synth.continueSpeaking()
+      if changed {
+        paused = pause
+        controls?.playback(!paused)
+        emit("speaking", paused ? "paused" : "yes")
+      }
+    default:
+      emit("gesture", event)
+    }
+  }
+  func detachControls() {
+    controls?.detach()
+    controls = nil
+    if paused { stop() }
+  }
   func tick() {
     guard ready else { return }
     let input = device(kAudioHardwarePropertyDefaultInputDevice)
     let output = device(kAudioHardwarePropertyDefaultOutputDevice)
     let next = input + " → " + output
     if next != route {
+      detachControls()
       route = next
       emit("route", next)
       reset()
@@ -171,6 +199,14 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     else {
       status("等待耳机 " + match)
       return
+    }
+    if controls == nil, !match.isEmpty, let mode = cfg["airPodsControls"] as? String,
+      ["presses", "tilts", "both"].contains(mode)
+    {
+      controls = HeadphoneControls(mode: mode) { [weak self] event in
+        self?.headphoneEvent(event)
+      }
+      if speaking { controls?.playback(!paused) }
     }
     if manual && !held {
       status("按键待机")
@@ -194,22 +230,29 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
   func stop() {
     pending.removeAll()
     synth.stopSpeaking(at: .immediate)
+    endPlayback()
+  }
+  func endPlayback() {
+    if speaking { controls?.playback(false) }
     speaking = false
+    paused = false
     emit("speaking", "no")
   }
   func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance)
   {
-    pending.remove(ObjectIdentifier(utterance))
+    guard pending.remove(ObjectIdentifier(utterance)) != nil else { return }
     if pending.isEmpty {
       retry = Date().addingTimeInterval(0.45)
-      speaking = false
-      emit("speaking", "no")
+      endPlayback()
     }
   }
   func command(_ m: Message) {
     switch m["op"] as? String {
     case "start": start(m)
     case "stop": stop()
+    case "controls":
+      detachControls()
+      cfg["airPodsControls"] = m["mode"]
     case "hold":
       held.toggle()
       if !held { finish() } else { stop() }
@@ -227,8 +270,11 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
         reset()
         retry = Date().addingTimeInterval(0.5)
       }
-      speaking = true
-      emit("speaking", "yes")
+      if !speaking {
+        speaking = true
+        controls?.playback(true)
+        emit("speaking", "yes")
+      }
       let u = AVSpeechUtterance(string: text)
       let zh = text.range(of: "[一-龥]", options: .regularExpression) != nil
       let voice = cfg[zh ? "chineseVoice" : "englishVoice"] as? String ?? ""

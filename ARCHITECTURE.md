@@ -7,3 +7,9 @@
 [Apple Speech](https://developer.apple.com/documentation/speech/sfspeechrecognizer/supportsondevicerecognition) 能力受已安装语言和系统影响，必须支持本地处理。先采用单主语言加术语提示，免下载权重。[whisper.cpp](https://github.com/ggml-org/whisper.cpp) 可利用 Metal，多语模型值得后续比较，但增加模型分发和推理开销。AVSpeechSynthesizer 可直接排队和中断，用系统中英文声音，无需 Kokoro 运行时。
 
 VS Code 本地扩展管理线程、权限、状态和文本。Swift 子进程独占本地音频，按行交换 JSON，不发送音频给 Codex。只发送识别文本及任务上下文。两条独立状态线分别跟踪推理和语音。中断播报不改变 turn，忙时新请求排队。审批留在屏幕上。
+
+## 耳机控制
+
+语音模式下，Swift 助手只在非空设备名称同时匹配默认输入输出时注册用户选择的控制。切换设备或控制模式时解绑。通过 MPRemoteCommandCenter 接收播放、暂停和切歌指令，MPNowPlayingInfoCenter 只显示固定应用名和播放状态。播放暂停在助手内处理，不改变麦克风状态。媒体指令没有左右耳来源信息，其他设备的媒体键也可能触发。
+
+侧倾模式用 CMHeadphoneMotionManager 的重力向量识别正立、侧倾停留和回正序列。只向扩展发送动作名称，传感器样本不落盘。扩展对切歌和侧倾指令使用本地动作白名单，不走语音转写、模型输入、任务中断或审批路径。

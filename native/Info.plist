@@ -6,6 +6,7 @@
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>LSUIElement</key><true/>
+<key>NSMotionUsageDescription</key><string>Recognize optional left and right headphone tilts locally for playback and status controls.</string>
 <key>NSMicrophoneUsageDescription</key><string>Capture voice requests for local transcription.</string>
 <key>NSSpeechRecognitionUsageDescription</key><string>Transcribe Codex requests on this Mac.</string>
 </dict></plist>

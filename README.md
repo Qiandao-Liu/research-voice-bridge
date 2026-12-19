@@ -54,6 +54,24 @@ Say a control phrase on its own. Other speech goes to Codex, including “Explai
 | save this idea | 记下这个想法 | Save the last complete reply in workspace state. Open `Show research notes` to read it. |
 | end voice mode | 结束语音模式 | Stop listening and playback. |
 
+## AirPods controls (experimental)
+
+Run `Configure AirPods controls` from **⇧⌘P**. Choose presses, head tilts, both or off. Start voice mode with a **nonempty** device name matching both input and output. Try a long answer first. The setting can also change while voice mode is active.
+
+| Gesture | Default action |
+| --- | --- |
+| Press once on either stem during speech | Pause or resume playback at the same position. **Listening stays on** in continuous mode. |
+| Press twice (next track) | Stop reading this turn. Codex keeps working. |
+| Press three times (previous track) | Replay the most recent complete reply. |
+| Tilt your head left, then return upright | Replay the most recent complete reply. |
+| Tilt your head right, then return upright | Hear task status. |
+
+**Presses.** These are the [AirPods Pro 2 controls](https://support.apple.com/en-us/111834). macOS delivers [media commands](https://developer.apple.com/documentation/mediaplayer/mpremotecommandevent) without an ear identifier. Both sides behave alike on Pro. If your [AirPods 1 or 2 settings](https://support.apple.com/en-us/108764) offer separate double-tap actions, assign previous track to the left and next track to the right for distinct controls. macOS chooses the active player. Keyboard media keys can trigger the same actions. If another player responds, pause it and try again during a spoken reply.
+
+**Head tilts.** These require [compatible motion sensors](https://developer.apple.com/documentation/coremotion/cmheadphonemotionmanager) and macOS Motion permission. Start upright, tilt one ear toward your shoulder about 25°, hold for a quarter second, then return upright within 1.4 seconds. Allow a second between gestures. Motion is processed locally and discarded. If an action fails, check `Show transcript` for AirPods messages. Walking may cause false triggers.
+
+Replay and status replace queued speech. Controls are ignored while recording manually. Gestures cannot send prompts, approve actions or cancel tasks. Physical gestures and media routing still need device testing.
+
 ## Sessions and tasks
 
 - **Models.** Codex supplies the available models and effort levels. The extension remembers your choices per workspace and falls back to an available default if needed.
@@ -69,6 +87,8 @@ Search for `researchVoice` in **User Settings**. Stop and restart voice mode aft
 | `researchVoice.locale` | `zh-CN` | Choose one installed on-device recognition language. Mixed-language speech, formulas and names may be misheard. |
 | `researchVoice.terms` | Codex, Python, PyTorch, gradient descent, reasoning effort | Add technical terms separated by commas. |
 | `researchVoice.device` | `AirPods` | Both default device names must contain this text. An empty value pauses listening during playback, disabling spoken interruption. |
+| `researchVoice.airPodsControls` | `off` | Choose `presses`, `tilts`, `both` or `off`. |
+| `researchVoice.gestureActions` | See AirPods table | In User Settings JSON map `next`, `previous`, `tiltLeft` or `tiltRight` to `mute`, `repeat`, `status` or `none`. Single press is fixed. |
 | `researchVoice.silence` | `1.8` s | Set 0.5–15 seconds. Increase it for thinking pauses. Noise or transcription changes can delay submission. |
 | `researchVoice.manual` | `false` | Enable for push-to-talk. Press **⌘⌥V** or run `Toggle push-to-talk` once to start and again to submit. Wait for listening before speaking and pause briefly after the last word. |
 | `researchVoice.rate` / `researchVoice.volume` | `0.5` / `1` | Adjust speech rate (0.1–0.65) and volume (0–1). |

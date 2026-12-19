@@ -54,6 +54,24 @@
 | save this idea | 记下这个想法 | 将上一条完整回复保存在工作区状态中。用 `Show research notes` 查看。 |
 | end voice mode | 结束语音模式 | 关闭监听和朗读。 |
 
+## AirPods 控制（实验性）
+
+按 **⇧⌘P** 运行 `Configure AirPods controls`，选择仅按压、仅侧倾、两者都用或关闭。确保设备名称设置**非空**，并且同时匹配输入和输出设备。启动语音模式后，可以先让 Codex 朗读一段长回复来试用。语音模式运行中也能切换控制方式。
+
+| 手势 | 默认操作 |
+| --- | --- |
+| 朗读时单按任一侧耳机柄 | 暂停或从原处继续朗读。连续模式下**麦克风仍在监听**。 |
+| 双按（下一首） | 停止本轮播报，Codex 继续执行任务。 |
+| 三按（上一首） | 重读最近一条完整回复。 |
+| 头向左侧倾，再回正 | 重读最近一条完整回复。 |
+| 头向右侧倾，再回正 | 播报任务状态。 |
+
+**按压。** 上表以 [AirPods Pro 2](https://support.apple.com/en-us/111834) 为例。macOS 提供的[媒体指令](https://developer.apple.com/documentation/mediaplayer/mpremotecommandevent)不包含左右耳标识，因此 Pro 两侧按压效果相同。如果你的 [AirPods 一代或二代设置](https://support.apple.com/en-us/108764)支持分别设置双击动作，可以把左耳设为上一首、右耳设为下一首，实现分侧控制。macOS 决定哪个播放器接收指令，键盘媒体键也可能触发同样的操作。如果按压控制了其他播放器，请先暂停它，再在听取回复时重试。
+
+**侧倾。** 需要[支持运动传感器的耳机](https://developer.apple.com/documentation/coremotion/cmheadphonemotionmanager)并允许 macOS 访问运动数据。先保持头部正立，再让一侧耳朵向同侧肩膀倾斜约 25°，保持约四分之一秒，在 1.4 秒内回正。两次手势之间留出一秒。运动数据仅在本机处理，用后丢弃。如果手势没反应，可在 `Show transcript` 查看 AirPods 消息。走动时可能误触发。
+
+重读和查询状态会替换排队中的朗读内容。手动录音期间忽略手势。手势不能发送请求、批准操作或取消任务。实体耳机的手势和媒体指令路由仍需实测。
+
 ## 会话与任务
 
 - **模型。** Codex 提供可用模型和推理档位。扩展按工作区记忆选择，原选择不可用时回退到可用的默认选项。
@@ -69,6 +87,8 @@
 | `researchVoice.locale` | `zh-CN` | 选择一种已安装、支持本机识别的语言。中英混说、公式和专名可能识别不准。 |
 | `researchVoice.terms` | Codex, Python, PyTorch, gradient descent, reasoning effort | 用英文逗号分隔，添加专业术语。 |
 | `researchVoice.device` | `AirPods` | 默认输入和输出设备的名称都要包含这个值。留空时，朗读期间暂停监听，无法用语音打断。 |
+| `researchVoice.airPodsControls` | `off` | 可选 `presses`（按压）、`tilts`（侧倾）、`both`（两者）或 `off`（关闭）。 |
+| `researchVoice.gestureActions` | 见 AirPods 表格 | 在用户设置 JSON 中把 `next`、`previous`、`tiltLeft` 或 `tiltRight` 映射为 `mute`（静音）、`repeat`（重读）、`status`（状态）或 `none`（禁用）。单按功能固定。 |
 | `researchVoice.silence` | `1.8` 秒 | 可设为 0.5–15 秒。思考时停顿较长可以调高。噪声或转写内容变化可能推迟提交。 |
 | `researchVoice.manual` | `false` | 开启按键说话模式。按 **⌘⌥V** 或运行 `Toggle push-to-talk` 开始录音，再操作一次提交。看到监听状态再说话，最后一个词说完稍等再提交。 |
 | `researchVoice.rate` / `researchVoice.volume` | `0.5` / `1` | 调整语速（0.1–0.65）和音量（0–1）。 |

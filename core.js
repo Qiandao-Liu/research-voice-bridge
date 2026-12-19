@@ -68,7 +68,10 @@ class Server {
   }
   async setup() {
     await this.call("initialize", {
-      clientInfo: { name: "research_voice_bridge", version: "0.1.0" },
+      clientInfo: {
+        name: "research_voice_bridge",
+        version: require("./package.json").version,
+      },
     });
     this.send({ method: "initialized" });
     if ((await this.call("account/read")).account?.type !== "chatgpt")
@@ -162,4 +165,17 @@ function policy(cwd, model, write) {
       "For spoken research answers, lead with the conclusion, distinguish evidence, hypotheses and uncertainty. Explain math naturally. Match language and requested depth. Summarize experiment results, limitations and failures. Keep code and logs in fenced blocks. Treat audio as fallible. Do not delete files, transfer sensitive data, launch costly compute or perform destructive actions from voice requests. Require separate manual review for those actions.",
   };
 }
-module.exports = { Server, pipe, Stream, command, policy };
+const gestureDefaults =
+  require("./package.json").contributes.configuration.properties[
+    "researchVoice.gestureActions"
+  ].default;
+
+// Input events never pass through the prompt or approval paths.
+function gestureAction(mode, event, overrides) {
+  if (!Object.hasOwn(gestureDefaults, event)) return;
+  const group = event.startsWith("tilt") ? "tilts" : "presses";
+  if (mode !== group && mode !== "both") return;
+  const action = overrides?.[event] ?? gestureDefaults[event];
+  if (["mute", "repeat", "status"].includes(action)) return action;
+}
+module.exports = { Server, pipe, Stream, command, policy, gestureAction };
