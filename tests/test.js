@@ -177,6 +177,7 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
   });
   await commands.toggle();
   assert.equal(spoken[0].modelDirectory, "offline");
+  assert.equal(spoken[0].manual, false);
   const done = () => event("turn/completed", { turn: { status: "completed" } });
   for (let n = 0; n < 10; n++) {
     hear({ text: "讨论 hypothesis " + n });
@@ -190,6 +191,9 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
     await tick();
   }
   assert.equal(calls.filter((x) => x.method === "turn/start").length, 10);
+  assert.equal(spoken.filter((x) => x.op === "start").length, 1);
+  assert.equal(spoken.filter((x) => x.op === "hold").length, 0);
+  assert.equal(spoken.filter((x) => x.op === "say").length, 10);
   assert.equal(spoken[0].airPodsControls, "off");
   const before = spoken.length;
   hear({ gesture: "previous" });
@@ -240,26 +244,36 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
   const end = spoken.length;
   hear({ gesture: "previous" });
   assert.equal(spoken.length, end);
-  // The shortcut works from idle with default settings, without persisting a mode change.
-  const startIndex = spoken.length;
+  const keys = require("../package.json").contributes.keybindings;
+  assert.ok(
+    keys.some(
+      (k) =>
+        k.key === "cmd+alt+v" &&
+        k.command === "researchVoice.toggle" &&
+        k.when.includes("!config.researchVoice.manual"),
+    ),
+  );
+  assert.ok(
+    keys
+      .filter((k) => k.command === "researchVoice.hold")
+      .every((k) => k.when === "isMac && config.researchVoice.manual"),
+  );
   await commands.hold();
-  assert.equal(spoken[startIndex].op, "start");
-  assert.equal(spoken[startIndex].manual, true);
-  assert.deepEqual(spoken.at(-1), { op: "hold" });
-  await commands.hold();
-  assert.equal(spoken.length, startIndex + 3);
-  assert.deepEqual(spoken.at(-1), { op: "hold" });
-  assert.equal(settings.manual, false);
-  await commands.stop();
+  assert.equal(spoken.length, end);
   settings.recognizer = "apple";
   await commands.start();
   assert.equal(spoken.at(-1).modelDirectory, undefined);
   assert.equal(spoken.at(-1).manual, false);
   const activeIndex = spoken.length;
   await commands.hold();
-  assert.deepEqual(spoken.slice(activeIndex), [{ op: "hold" }]);
+  assert.equal(spoken.length, activeIndex);
+  await commands.stop();
+  settings.manual = true;
   await commands.hold();
-  assert.equal(settings.manual, false);
+  assert.equal(spoken.at(-2).manual, true);
+  assert.deepEqual(spoken.at(-1), { op: "hold" });
+  await commands.hold();
+  assert.deepEqual(spoken.at(-1), { op: "hold" });
   await commands.stop();
   const opened = [];
   vscode.window.showQuickPick = (items) => items.find((x) => x.fresh === false);

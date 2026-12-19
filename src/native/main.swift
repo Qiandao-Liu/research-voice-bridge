@@ -1,5 +1,4 @@
 import AVFoundation
-import Accelerate
 import AppKit
 import CoreAudio
 import Speech
@@ -31,7 +30,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
   var mixed: MixedRecognizer?
   var buffer = SpeechBuffer()
   var pieces = ""
-  var continuing = false
+  var activity: VoiceActivity?
   let decoding = DispatchQueue(label: "local.mixed.decode")
   var engine: AVAudioEngine?
   var task: SFSpeechRecognitionTask?
@@ -44,7 +43,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
   var route = "", partial = "", lastStatus = ""
   var changed = Date(), began = Date(), retry = Date()
   var accumulated = ""
-  var silence = 1.6
+  var silence = 1.2
   func status(_ s: String) {
     if lastStatus != s {
       lastStatus = s
@@ -54,7 +53,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
   func start(_ m: Message) {
     cfg = m
     synth.delegate = self
-    silence = m["silence"] as? Double ?? 1.6
+    silence = m["silence"] as? Double ?? 1.2
     manual = m["manual"] as? Bool ?? false
     if let directory = m["modelDirectory"] as? String {
       status("Loading SenseVoice…")
@@ -89,7 +88,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     generation += 1
     buffer = SpeechBuffer()
     pieces = ""
-    continuing = false
+    activity = nil
     engine?.stop()
     engine?.inputNode.removeTap(onBus: 0)
     engine = nil
@@ -110,10 +109,10 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
   }
   func submitMixed(final: Bool) {
     guard let mixed else { return }
-    let part = buffer
+    let part = buffer.take(final: final)
     let token = generation
-    buffer = SpeechBuffer(rate: part.rate)
-    continuing = !final
+    if !final { activity?.reset() }
+    if final && !manual { status("Listening · Hands-free") }
     decoding.async {
       let text = part.detected ? mixed.decode(part.samples, rate: part.rate) : ""
       DispatchQueue.main.async {
@@ -136,32 +135,52 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
       return
     }
     buffer = SpeechBuffer(rate: Int(f.sampleRate))
+    if !manual {
+      guard let directory = cfg["modelDirectory"] as? String,
+        let vad = VoiceActivity(model: directory + "/silero_vad.onnx", rate: buffer.rate)
+      else {
+        emit("error", "Cannot load local voice detection. Reinstall the extension.")
+        ready = false
+        return
+      }
+      activity = vad
+    }
     let token = generation
     node.installTap(onBus: 0, bufferSize: 1024, format: f) { pcm, _ in
       guard let data = pcm.floatChannelData?[0] else { return }
       let chunk = Array(UnsafeBufferPointer(start: data, count: Int(pcm.frameLength)))
       DispatchQueue.main.async {
         guard token == self.generation, !self.manual || self.held else { return }
-        let active = self.buffer.detected
-        self.buffer.append(chunk)
-        if !active && self.buffer.detected && self.speaking { emit("barge", "yes") }
-        if !self.manual && (self.buffer.detected || self.continuing)
-          && Double(self.buffer.quiet) >= self.silence * f.sampleRate
-        {
-          self.submitMixed(final: true)
-        } else if self.buffer.samples.count >= self.buffer.rate * 22 {
-          self.submitMixed(final: false)
-        }
+        self.receive(chunk)
       }
     }
     engine = audio
     do {
       try audio.start()
-      status(manual ? "Recording · ⌘⌥V to send" : "Listening · SenseVoice")
+      status(manual ? "Recording · ⌘⌥V to send" : "Listening · Hands-free")
     } catch {
       reset()
       status("Microphone error (\((error as NSError).code)). Retrying…")
       retry = Date().addingTimeInterval(2)
+    }
+  }
+  func receive(_ chunk: [Float]) {
+    let boundary: SpeechBuffer.Boundary
+    if let activity {
+      let active = activity.speech(chunk)
+      if active && !buffer.detected && !buffer.continuing {
+        status("Hearing you · Auto-send")
+        if speaking { emit("barge", "yes") }
+      }
+      boundary = buffer.append(chunk, speech: active, silence: silence - VoiceActivity.release)
+    } else {
+      guard manual else { return }
+      boundary = buffer.record(chunk)
+    }
+    switch boundary {
+    case .end: submitMixed(final: true)
+    case .segment: submitMixed(final: false)
+    case .more: break
     }
   }
   func listen() {
@@ -193,6 +212,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
           let text = res.bestTranscription.formattedString
           if text != self.partial {
             if self.partial.isEmpty && self.speaking { emit("barge", "yes") }
+            if !self.manual && !text.isEmpty { self.status("Hearing you · Auto-send") }
             self.partial = text
             self.changed = Date()
           }
@@ -210,20 +230,12 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     }
     node.installTap(onBus: 0, bufferSize: 1024, format: f) { buffer, _ in
       req.append(buffer)
-      guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return }
-      var rms: Float = 0
-      vDSP_rmsqv(samples, 1, &rms, vDSP_Length(buffer.frameLength))
-      if rms > 0.012 {
-        DispatchQueue.main.async {
-          if token == self.generation { self.changed = Date() }
-        }
-      }
     }
     engine = audio
     do {
       try audio.start()
       began = Date()
-      status(manual ? "Recording · ⌘⌥V to send" : "Listening")
+      status(manual ? "Recording · ⌘⌥V to send" : "Listening · Hands-free")
     } catch {
       reset()
       status("Microphone error (\((error as NSError).code)). Retrying…")
@@ -340,11 +352,8 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
       detachControls()
       cfg["airPodsControls"] = m["mode"]
     case "hold":
-      // Switching from continuous mode must not submit pre-press audio.
-      if !manual {
-        reset()
-        manual = true
-      }
+      // A running conversation never changes to push-to-talk.
+      guard manual else { return }
       held.toggle()
       if held {
         stop()
@@ -365,6 +374,12 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
       if !match.isEmpty
         && !device(kAudioHardwarePropertyDefaultOutputDevice).localizedCaseInsensitiveContains(
           match)
+      {
+        return
+      }
+      if held { return }
+      if !manual
+        && (buffer.detected || buffer.continuing || !partial.isEmpty || !accumulated.isEmpty)
       {
         return
       }

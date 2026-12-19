@@ -6,7 +6,7 @@
     "type": "git",
     "url": "https://github.com/Qiandao-Liu/research-voice-bridge.git"
   },
-  "version": "0.4.2",
+  "version": "0.5.0",
   "icon": "assets/icon/voice.png",
   "publisher": "local-research",
   "engines": {
@@ -46,7 +46,8 @@
       },
       {
         "command": "researchVoice.hold",
-        "title": "Voice Bridge: Toggle push-to-talk"
+        "title": "Voice Bridge: Toggle push-to-talk",
+        "enablement": "config.researchVoice.manual"
       },
       {
         "command": "researchVoice.ask",
@@ -103,9 +104,14 @@
     ],
     "keybindings": [
       {
+        "command": "researchVoice.toggle",
+        "key": "cmd+alt+v",
+        "when": "isMac && !config.researchVoice.manual"
+      },
+      {
         "command": "researchVoice.hold",
         "key": "cmd+alt+v",
-        "when": "isMac"
+        "when": "isMac && config.researchVoice.manual"
       },
       {
         "command": "researchVoice.toggle",
@@ -135,8 +141,8 @@
         },
         "researchVoice.silence": {
           "type": "number",
-          "default": 1.8,
-          "description": "Seconds without transcript changes before submit",
+          "default": 1.2,
+          "description": "Pause in seconds before hands-free submission. Restart voice mode after changing.",
           "scope": "application",
           "minimum": 0.5,
           "maximum": 15
@@ -144,7 +150,7 @@
         "researchVoice.manual": {
           "type": "boolean",
           "default": false,
-          "description": "Start in push-to-talk standby by default. ⌘⌥V also works with this setting off.",
+          "description": "Use manual push-to-talk instead of hands-free conversation. Press ⌘⌥V to record and again to send. Restart voice mode after changing.",
           "scope": "application"
         },
         "researchVoice.rate": {

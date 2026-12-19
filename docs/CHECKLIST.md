@@ -4,6 +4,7 @@
 - [x] Simulate ten turns, independent speech and task interruption, queueing, manual denial and filtering across chunks.
 - [x] Detect AirPods Pro as the default input and output. Build and verify the signed arm64 Swift helper.
 - [ ] Grant, deny and restore permissions after installation. Confirm missing language packs never trigger cloud recognition.
+- [x] Verify two automatic mixed-mode submissions with synthesized English and Mandarin over a steady tone at 16, 24, 44.1 and 48 kHz.
 - [ ] Run ten hands-free turns wearing headphones. Try Mandarin, English, mixed terminology and pauses of one and three seconds. Check for echoes, duplicates and clipped endings. Repeat with push-to-talk.
 - [ ] Verify early playback of the first sentence of a long reply. Compare filtered code, paths, JSON and logs with the full transcript. Nested inline markup and unlabeled logs may escape filtering.
 - [ ] Ask Codex to calculate the sum of squares from 1 through 100 in Python. Expect 338350. Review any approval on screen. Test status, interruption, resume, cancellation and denial. Confirm denied requests never retry automatically.

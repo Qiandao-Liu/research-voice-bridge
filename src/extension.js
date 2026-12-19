@@ -289,7 +289,6 @@ exports.activate = (ctx) => {
     const text = (currentPrompt = queue.shift());
     print("You › " + text);
     print(model + " · " + effort);
-    say("Getting started.");
     render();
     try {
       const r = await server.call("turn/start", {
@@ -398,13 +397,11 @@ exports.activate = (ctx) => {
         break;
       case "turn/completed":
         print(p.turn.status + " " + (p.turn.error?.message || ""));
-        if (!muted)
+        if (!muted && p.turn.status !== "completed")
           say(
-            p.turn.status === "completed"
-              ? "Task complete."
-              : p.turn.status === "interrupted"
-                ? "Task interrupted."
-                : "Task failed.",
+            p.turn.status === "interrupted"
+              ? "Task interrupted."
+              : "Task failed.",
           );
         turn = null;
         reviews.clear();
@@ -474,7 +471,7 @@ exports.activate = (ctx) => {
     if (action === "status") status();
     else if (action === "repeat") speakText(last);
   }
-  async function start(manual = cfg("manual")) {
+  async function start() {
     if (!cwd) return workspace();
     await open();
     if (audio) return;
@@ -516,7 +513,7 @@ exports.activate = (ctx) => {
     ));
     a.send({
       op: "start",
-      manual,
+      manual: cfg("manual"),
       modelDirectory:
         cfg("recognizer") === "mixed"
           ? ctx.asAbsolutePath("offline")
@@ -588,7 +585,8 @@ exports.activate = (ctx) => {
         }),
       ),
     hold: async () => {
-      if (!audio) await start(true);
+      if (!cfg("manual")) return;
+      if (!audio) await start();
       audio?.send({ op: "hold" });
     },
     ask: async () => {
@@ -620,6 +618,12 @@ exports.activate = (ctx) => {
     );
   ctx.subscriptions.push(
     v.workspace.onDidChangeConfiguration((change) => {
+      if (audio && change.affectsConfiguration("researchVoice.manual")) {
+        stop();
+        win.showInformationMessage(
+          "Voice mode changed. Start listening again to use the new mode.",
+        );
+      }
       if (change.affectsConfiguration("researchVoice.airPodsControls")) {
         audio?.send({ op: "controls", mode: cfg("airPodsControls") });
       }

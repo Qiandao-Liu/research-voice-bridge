@@ -38,19 +38,41 @@ precondition(simulate([center, right, (0, 0), center]).isEmpty)  // sensor gap
 precondition(simulate([center, left, center], pitch: 0.7).isEmpty)  // looking down
 print("Head tilt detection passed")
 
-for rate in [16000, 48000] {
+for rate in [16000, 24000, 44100, 48000] {
   var audio = SpeechBuffer(rate: rate)
-  let silence = [Float](repeating: 0, count: rate / 20)
-  let sound = [Float](repeating: 0.08, count: rate / 20)
-  for _ in 0..<600 { audio.append(silence) }
-  precondition(!audio.detected && audio.samples.count <= rate / 3)
-  audio.append(sound)
-  for _ in 0..<10 { audio.append(silence) }
-  precondition(!audio.detected)
-  for _ in 0..<5 { audio.append(sound) }
-  precondition(audio.detected && audio.quiet == 0)
-  for _ in 0..<36 { audio.append(silence) }
-  precondition(audio.detected && audio.quiet == rate * 18 / 10)
-  audio.append(sound)
-  precondition(audio.quiet == 0)
+  let noise = [Float](repeating: 0.04, count: rate / 20)
+  let sound = [Float](repeating: 0.008, count: rate / 20)
+  var turns = 0
+  func feed(_ speaking: Bool, _ frames: Int) {
+    for _ in 0..<frames {
+      switch audio.append(speaking ? sound : noise, speech: speaking, silence: 1.2) {
+      case .more: break
+      case .segment: _ = audio.take(final: false)
+      case .end:
+        let part = audio.take(final: true)
+        precondition(part.detected || part.continuing)
+        turns += 1
+      }
+    }
+  }
+  feed(false, 600)
+  precondition(turns == 0 && audio.samples.count <= rate / 2)
+  for expected in 1...10 {
+    feed(true, 20)
+    feed(false, 16)
+    feed(true, 10)
+    feed(false, 23)
+    precondition(turns == expected - 1)
+    feed(false, 1)
+    precondition(turns == expected && !audio.detected)
+  }
+  // A 22-second chunk boundary inside a pause must not reset the silence clock.
+  feed(true, 430)
+  feed(false, 10)
+  precondition(audio.continuing && turns == 10)
+  feed(false, 14)
+  precondition(turns == 11 && !audio.continuing)
+  for _ in 0..<10 { _ = audio.record(sound) }
+  for _ in 0..<60 { precondition(audio.record([Float](repeating: 0, count: rate / 20)) == .more) }
+  precondition(audio.take(final: true).detected)
 }

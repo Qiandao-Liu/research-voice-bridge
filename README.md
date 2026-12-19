@@ -12,9 +12,9 @@ Experimental · Apple Silicon · macOS 14+ · [Quick start](#open-without-a-term
 
 ## Voice controls
 
-**Hands-free:** Press **⌘⇧⌥V** to turn voice mode on or off. **Push-to-talk:** Press **⌘⌥V**, wait for `Recording`, speak, pause briefly and press again to submit. No setup required. Switching from continuous listening discards any unsubmitted audio and leaves the session in manual standby after submission.
+**Start once.** Click **Voice** or press **⌘⌥V** or **⌘⇧⌥V**. When you see `Listening · Hands-free`, speak normally. The status changes to `Hearing you · Auto-send`. Pause for about **1.2 seconds** to send. The microphone stays ready for the next question.
 
-Once voice mode is on, speak naturally and pause for about two seconds. Codex replies aloud. You can ask a follow-up without touching the keyboard.
+With matching headphones you can speak over a reply to stop playback and ask a follow-up. If Codex is still working, the next question waits its turn. Say **“end voice mode”** or press the shortcut again to stop listening. With speakers and an empty device setting, listening resumes automatically after playback.
 
 > “Run a smoke test and compare the accuracy of both models.”
 >
@@ -100,7 +100,7 @@ The build compiles and ad hoc signs the Swift helper, runs the offline tests and
 
 1. **Check the connection with text.** Open a trusted local research folder in VS Code. Press **⇧⌘P** and search for `Voice Bridge:` before each command below. Run `Choose model and effort`, select a model and reasoning level, then use `Send text` to ask “What is data leakage?” Open `Show transcript` to see the requested model, effort and reply. This works without microphone access.
 2. **Choose a language and device.** In VS Code **User Settings**, search for `researchVoice`. Keep `mixed` for bilingual speech. With Apple Speech, set `researchVoice.locale` to `en-US` for English or `zh-CN` for Mandarin. In **System Settings → Sound**, select AirPods for both input and output. For other headphones, set `researchVoice.device` to a shared part of both device names. Clear it to try the built-in microphone and speakers.
-3. **Start talking.** Click `Voice` in the status bar or run `Start listening`. Grant microphone access and, for Apple Speech only, speech recognition access. Wait for `Listening`, then speak and pause for about two seconds. Codex receives the transcription and the bridge reads the response aloud as sentences arrive. Ask a follow-up without pressing a key.
+3. **Start talking.** Click `Voice` in the status bar or run `Start listening`. Grant microphone access and, for Apple Speech only, speech recognition access. Wait for `Listening · Hands-free`, speak and pause for about 1.2 seconds. Codex receives the transcription and the bridge reads the reply aloud. Ask a follow-up without pressing a key.
 4. **Finish.** Say “end voice mode” or run `Stop voice mode`. This closes the microphone and stops playback. **Active and queued requests can still run.** To interrupt an active task, use `Interrupt current turn` and check the transcript.
 
 ### Models and conversation history
@@ -121,8 +121,8 @@ Search for `researchVoice` in **User Settings**. Stop and restart voice mode aft
 | `researchVoice.device` | `AirPods` | Both default device names must contain this text. An empty value pauses listening during playback, disabling spoken interruption. |
 | `researchVoice.airPodsControls` | `off` | Choose `presses`, `tilts`, `both` or `off`. |
 | `researchVoice.gestureActions` | See AirPods table | In User Settings JSON map `next`, `previous`, `tiltLeft` or `tiltRight` to `mute`, `repeat`, `status` or `none`. Single press is fixed. |
-| `researchVoice.silence` | `1.8` s | Set 0.5–15 seconds. Increase it for thinking pauses. Noise or transcription changes can delay submission. |
-| `researchVoice.manual` | `false` | Enable to start voice mode in manual standby by default. **⌘⌥V** or `Toggle push-to-talk` works either way. |
+| `researchVoice.silence` | `1.2` s | Pause before auto-send (0.5–15 seconds). Mixed mode uses local Silero speech detection. Apple Speech waits for the transcript to stabilize. Increase for thinking pauses and restart voice mode. |
+| `researchVoice.manual` | `false` | Optional push-to-talk. Enable it to use **⌘⌥V** or `Toggle push-to-talk` once to record and again to send. Changing this setting stops the current recording. |
 | `researchVoice.rate` / `researchVoice.volume` | `0.5` / `1` | Adjust speech rate (0.1–0.65) and volume (0–1). |
 | `researchVoice.brief` | `false` | Read only the first two spoken segments of each turn. The transcript keeps the full reply. |
 | `researchVoice.chineseVoice` / `researchVoice.englishVoice` | System defaults | Enter macOS voice IDs. After building, run `Voice.app/Contents/MacOS/Voice --probe` from the repository root to list devices and voices. Segments containing Chinese characters use the Chinese voice. |
@@ -150,7 +150,7 @@ Search for `researchVoice` in **User Settings**. Stop and restart voice mode aft
 | No models or connection failure | Verify ChatGPT sign-in and the CLI path. Check the transcript before retrying a failed request. Restart voice mode if the service exits. |
 | `Waiting for AirPods` | Reconnect in macOS and reselect both input and output. The bridge retries when they match. Bluetooth audio quality can drop while the mic is active. Switching devices may briefly route sound to speakers. |
 | `On-device recognition unavailable` or no microphone | Check the installed language and **Privacy & Security → Microphone / Speech Recognition** for VS Code or Research Voice Bridge. Restart VS Code after granting access. Try text while diagnosing. |
-| `Push-to-talk ready` | Press **⌘⌥V** to record. To return to continuous listening, leave `researchVoice.manual` off and use **⌘⇧⌥V** to turn voice mode off and back on. |
+| `Push-to-talk ready` or `Recording · ⌘⌥V to send` | Turn off `researchVoice.manual` in User Settings, then click **Voice**. Both shortcuts now toggle continuous listening. |
 | Cannot resume a session | Check the folder, close any other client using that thread, or start a new session. |
 | Presses control another player | The bridge only requests media keys during speech or paused speech and yields when Music is open. macOS can still launch Music on a physical press. Use tilts or voice instead. |
 | Tilts do nothing | Check Motion permission and open `Show transcript` for AirPods messages. |
@@ -159,7 +159,7 @@ Search for `researchVoice` in **User Settings**. Stop and restart voice mode aft
 
 The Swift helper handles speech. Rebuild the Finder launcher with `bash src/launcher/build.sh`. The extension talks to Codex App Server over stdio JSON-RPC. See the [architecture notes](docs/ARCHITECTURE.md) and [manual checklist](docs/CHECKLIST.md).
 
-- `npm test` runs offline checks including simulated turns. Physical gestures, media routing, reconnection, permissions, sleep and long sessions still need manual testing.
+- `npm test` runs offline checks including ten simulated turns. After packaging, `bash tests/conversation/run.sh` tests automatic submission using synthetic English and Mandarin speech with background noise. It requires ffmpeg and macOS speech voices. Physical gestures, media routing, reconnection, permissions, sleep and long sessions still need manual testing.
 - `node tests/smoke.js` optionally uses the local Codex CLI and **one real subscription request** in a temporary folder to check text and session recovery. It does not use the microphone.
 - Issues and pull requests are welcome. Include macOS and VS Code versions, reproduction steps, test results and redacted logs. Remove credentials, private transcripts and project data.
 
