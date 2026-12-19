@@ -4,9 +4,7 @@ English · [简体中文](README.zh-CN.md)
 
 **Talk through a research idea with Codex, then ask it to run a small test in your VS Code project.** Keep your Mac nearby, put on your headphones and listen to the results while you pace or make coffee.
 
-![A researcher asks about unusually high test accuracy. Codex checks for overlap and finds three shared samples.](teaser/preview.gif)
-
-[Download the narrated teaser (26.5 s)](teaser/research-voice-bridge.mp4?raw=true) · [Transcript and animation source](teaser/README.md) · Simulated example with synthetic voices
+![Talk research with Codex. A researcher wearing headphones holds a cup of coffee.](teaser/preview.gif)
 
 > **Experimental · Apple Silicon · macOS 14+**
 > The extension runs in local VS Code. Voice mode starts only when you turn it on. Use it in a private space where other voices are unlikely to trigger requests.
@@ -39,7 +37,7 @@ The repository ships source. The build compiles and ad hoc signs the Swift helpe
 3. **Start talking.** Click `Voice` in the status bar or run `Start listening`. Grant microphone and speech recognition access. Wait for `监听中` (listening), then speak and pause for about two seconds. Codex receives the transcription and the bridge reads the response aloud as sentences arrive. Ask a follow-up without pressing a key.
 4. **Finish.** Say “end voice mode” or run `Stop voice mode`. This closes the microphone and stops playback. **Active and queued requests can still run.** To interrupt an active task, use `Interrupt current turn` and check the transcript.
 
-**Try the teaser in a project with training and test data.** Say “Why might our test accuracy be unusually high?” Then try “Check whether any sample IDs appear in both splits. Report the count without changing files.” If approval is requested, inspect it in VS Code. The result depends on your own data.
+**Try a quick check in a project with training and test data.** Say “Why might our test accuracy be unusually high?” Then try “Check whether any sample IDs appear in both splits. Report the count without changing files.” If approval is requested, inspect it in VS Code. The result depends on your own data.
 
 ## Voice controls
 
