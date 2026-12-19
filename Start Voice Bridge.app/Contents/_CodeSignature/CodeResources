@@ -3,9 +3,22 @@
 <plist version="1.0">
 <dict>
 	<key>files</key>
-	<dict/>
+	<dict>
+		<key>Resources/Voice.icns</key>
+		<data>
+		qF9XuDpiIXtixzSPkb9da9soPKA=
+		</data>
+	</dict>
 	<key>files2</key>
-	<dict/>
+	<dict>
+		<key>Resources/Voice.icns</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			WAEMrgPKgzINUCEXP6Cwx9EpQHa32bF08kdRaeY804E=
+			</data>
+		</dict>
+	</dict>
 	<key>rules</key>
 	<dict>
 		<key>^Resources/</key>

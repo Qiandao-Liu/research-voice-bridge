@@ -3,6 +3,7 @@
 <key>CFBundleIdentifier</key><string>local.research.voicebridge</string>
 <key>CFBundleName</key><string>Research Voice Bridge</string>
 <key>CFBundleExecutable</key><string>Voice</string>
+<key>CFBundleIconFile</key><string>Voice.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>LSUIElement</key><true/>

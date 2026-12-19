@@ -14,3 +14,5 @@ vendor/c-api.h
 launcher/**
 Start Voice Bridge.app/**
 README.zh-CN.md
+icon/*.swift
+icon/*.svg

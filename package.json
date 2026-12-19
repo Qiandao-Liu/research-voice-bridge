@@ -6,7 +6,8 @@
     "type": "git",
     "url": "https://github.com/Qiandao-Liu/research-voice-bridge.git"
   },
-  "version": "0.4.0",
+  "version": "0.4.1",
+  "icon": "icon/voice.png",
   "publisher": "local-research",
   "engines": {
     "vscode": "^1.96.0"

@@ -9,11 +9,14 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>CFBundleName</key><string>Start Voice Bridge</string>
 <key>CFBundleIdentifier</key><string>local.research.voicebridge.launcher</string>
 <key>CFBundleExecutable</key><string>Start</string>
+<key>CFBundleIconFile</key><string>Voice.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
 <key>CFBundleVersion</key><string>$version</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 </dict></plist>
 PLIST
+mkdir -p "$app/Contents/Resources"
+swift icon/render.swift "$app/Contents/Resources/Voice.icns"
 swiftc -target arm64-apple-macosx14.0 -O launcher/main.swift -o "$app/Contents/MacOS/Start"
 codesign --force -s - "$app"
