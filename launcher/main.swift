@@ -31,7 +31,7 @@ Timer.scheduledTimer(withTimeInterval: 0.05, repeats: false) { _ in
   switch alert.runModal() {
   case .alertFirstButtonReturn:
     folder = fm.homeDirectoryForCurrentUser.appendingPathComponent(
-      "Research Voice Bridge/Research-" + String(UUID().uuidString.prefix(8)))
+      "Research Voice Bridge/Projects/Research-" + UUID().uuidString.lowercased())
     do { try fm.createDirectory(at: folder, withIntermediateDirectories: true) } catch {
       fail("Could not create a research folder. Check your folder permissions.")
     }

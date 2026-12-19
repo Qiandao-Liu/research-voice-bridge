@@ -69,6 +69,10 @@ Mac 负责听写和朗读。你选用的 Codex 推理模型在本地项目中执
 2. 在 Finder 里双击可信克隆目录中的 **Start Voice Bridge.app**。选 **New（新建工作区）** 在 ~/Research Voice Bridge 下创建新文件夹，或选 **Open（已有工作区）** 打开已有文件夹或 .code-workspace 文件。请保留启动器在仓库中的位置。首次运行或升级时自动组装并安装扩展，无需 Node、Python 或开发工具。
 3. 在 VS Code 中只信任你认识的文件夹。点击 **Voice** 或按 **⇧⌥⌘V**（`Toggle voice mode`）开始监听，并授予麦克风权限。启动器不会自动开麦。按 **⇧⌥⌘W**（`Open workspace`）可另开项目。升级后如窗口已打开，请重新加载。
 
+**工作区自动命名。** 在 Finder 选 **New**，或在 `Open workspace` 中选 **New research folder**。语音或文字对话成功完成两轮后，扩展会分别截取两次提问的前 600 个字符，通过一次额外的临时 Codex 请求生成名称，会消耗额度。语音控制、取消及失败的轮次不计入。名称最多包含三个小写英文单词，以下划线连接，例如 `retrieval_quality_test`。
+
+当前窗口会显示新名称，已有自定义工作区标题时会保留。以后打开 `~/Research Voice Bridge/retrieval_quality_test.code-workspace` 即可按主题找到项目并继续对话。项目文件保留在 `~/Research Voice Bridge/Projects/` 下，路径不变。不会覆盖已有项目或工作区文件。如果命名失败，可以查看转写日志，重新打开项目并成功完成下一轮对话后重试。
+
 启动器经过本地签名，未经 Apple 公证。如 macOS 阻止运行，请审查源码后按下文构建。仓库已包含[模型与许可](models/README.md)。语音识别离线运行，Codex 仍需要联网。
 
 ## 从源码构建（可选）
@@ -123,6 +127,7 @@ Codex 提供可用的模型和推理档位。扩展按工作区记忆选择，�
 | `researchVoice.brief` | `false` | 每轮只读前两个语音片段。文字记录保留完整回复。 |
 | `researchVoice.chineseVoice` / `researchVoice.englishVoice` | 系统默认 | 填写 macOS 语音 ID。构建后在仓库根目录运行 `Voice.app/Contents/MacOS/Voice --probe` 查看设备和语音。含汉字的片段使用中文语音。 |
 | `researchVoice.codexPath` | 自动检测 | 指定 Codex 可执行文件路径。修改后重新加载 VS Code。 |
+| `researchVoice.autoNameWorkspace` | `true` | 自动命名 Voice Bridge 新建的项目。开始对话前关闭即可跳过额外的 Codex 请求，保留初始文件夹编号。 |
 | `researchVoice.workspaceWrite` | `false` | 允许在沙箱内编辑工作区文件。启用前请阅读下方权限说明。 |
 
 ### AirPods 设置

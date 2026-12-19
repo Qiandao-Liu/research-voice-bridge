@@ -69,6 +69,10 @@ Gestures control playback and report status. They cannot submit prompts, approve
 2. In Finder, double-click **Start Voice Bridge.app** inside the trusted clone. Choose **New** for a fresh folder under ~/Research Voice Bridge or **Open** for an existing folder or .code-workspace file. Keep the app inside the repository. It assembles and installs the extension on first launch or upgrade. No Node, Python or developer tools are needed for this path.
 3. In VS Code, trust only folders you recognize. Click **Voice** or press **⇧⌥⌘V** (`Toggle voice mode`). Grant microphone access. The launcher leaves the mic off until you choose to listen. Use **⇧⌥⌘W** (`Open workspace`) for another project. If already open, reload the window after upgrading.
 
+**Automatic workspace names.** Choose **New** in Finder or **New research folder** in `Open workspace`. After two successful voice or typed turns, the bridge uses the first 600 characters of each question in a separate, temporary Codex request. This uses quota. Voice controls and interrupted or failed turns do not count. The name uses up to three lowercase English words, such as `retrieval_quality_test`.
+
+The current window shows the name unless you set a custom workspace title. Reopen `~/Research Voice Bridge/retrieval_quality_test.code-workspace` to see the named project and continue the conversation. Project files stay in `~/Research Voice Bridge/Projects/` so their paths remain stable. Existing projects and workspace files are never overwritten. If naming fails, check the transcript and reopen the project to retry after the next successful turn.
+
 The launcher is locally signed and not notarized. If macOS blocks it, review the source and use the build instructions below. The clone includes the [model and licenses](models/README.md). Only speech runs offline. Codex still requires connectivity.
 
 ## Build from source (optional)
@@ -123,6 +127,7 @@ Search for `researchVoice` in **User Settings**. Stop and restart voice mode aft
 | `researchVoice.brief` | `false` | Read only the first two spoken segments of each turn. The transcript keeps the full reply. |
 | `researchVoice.chineseVoice` / `researchVoice.englishVoice` | System defaults | Enter macOS voice IDs. After building, run `Voice.app/Contents/MacOS/Voice --probe` from the repository root to list devices and voices. Segments containing Chinese characters use the Chinese voice. |
 | `researchVoice.codexPath` | Auto-detect | Override the Codex executable path. Reload VS Code after changing it. |
+| `researchVoice.autoNameWorkspace` | `true` | Automatically name new Voice Bridge projects. Turn off before chatting to skip the extra Codex request and keep the generated folder ID. |
 | `researchVoice.workspaceWrite` | `false` | Allow sandboxed workspace edits. Read the permissions section before enabling it. |
 
 ### AirPods setup

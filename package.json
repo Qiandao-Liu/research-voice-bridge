@@ -6,7 +6,7 @@
     "type": "git",
     "url": "https://github.com/Qiandao-Liu/research-voice-bridge.git"
   },
-  "version": "0.3.2",
+  "version": "0.4.0",
   "publisher": "local-research",
   "engines": {
     "vscode": "^1.96.0"
@@ -190,6 +190,12 @@
           "type": "string",
           "default": "",
           "description": "Absolute path to official Codex CLI",
+          "scope": "application"
+        },
+        "researchVoice.autoNameWorkspace": {
+          "type": "boolean",
+          "default": true,
+          "description": "Name new Voice Bridge workspaces using a separate Codex request with excerpts from the first two completed prompts.",
           "scope": "application"
         },
         "researchVoice.workspaceWrite": {

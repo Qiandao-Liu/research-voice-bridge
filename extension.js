@@ -9,14 +9,46 @@ const {
   policy,
   gestureAction,
 } = require("./core");
+const projects = require("./workspace");
 exports.activate = (ctx) => {
   const win = v.window,
-    store = ctx.workspaceState,
     cfg = (k) => v.workspace.getConfiguration("researchVoice").get(k);
   const cwd = v.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  const id =
+    !v.env.remoteName &&
+    v.workspace.workspaceFolders?.length === 1 &&
+    projects.projectId(cwd);
+  const store = id
+    ? projects.projectStore(ctx.globalState, id)
+    : ctx.workspaceState;
   const log = win.createOutputChannel("Research Voice"),
     bar = win.createStatusBarItem(v.StatusBarAlignment.Left, 10);
   const print = (s) => log.appendLine(s);
+  const nameProject =
+    id &&
+    projects.autoName(
+      store,
+      (prompts) => projects.suggestName(binary(), prompts),
+      (suggestion) => projects.saveWorkspace(cwd, suggestion),
+      async (name) => {
+        print("Workspace named " + name);
+        if (
+          v.workspace.workspaceFile ||
+          v.workspace.workspaceFolders?.[0]?.uri.fsPath !== cwd
+        )
+          return;
+        const settings = v.workspace.getConfiguration("window");
+        if (settings.inspect("title")?.workspaceValue === undefined) {
+          await settings.update(
+            "title",
+            name + " — ${activeEditorShort}",
+            v.ConfigurationTarget.Workspace,
+          );
+        }
+      },
+      (e) => print("Workspace naming: " + e.message),
+    );
+  let currentPrompt;
   let audio,
     server,
     connected,
@@ -254,7 +286,7 @@ exports.activate = (ctx) => {
     muted = false;
     count = 0;
     streams.clear();
-    const text = queue.shift();
+    const text = (currentPrompt = queue.shift());
     print("You › " + text);
     print(model + " · " + effort);
     say("Getting started.");
@@ -376,8 +408,11 @@ exports.activate = (ctx) => {
           );
         turn = null;
         reviews.clear();
-        if (p.turn.status === "completed") run(pump);
-        else queue.length = 0;
+        if (p.turn.status === "completed") {
+          if (nameProject && cfg("autoNameWorkspace"))
+            nameProject(currentPrompt);
+          run(pump);
+        } else queue.length = 0;
         break;
     }
     render();
@@ -390,16 +425,12 @@ exports.activate = (ctx) => {
     if (!choice) return;
     let uri;
     if (choice.fresh) {
-      const home = path.join(
-        require("node:os").homedir(),
-        "Research Voice Bridge",
-      );
-      await fs.promises.mkdir(home, { recursive: true });
-      uri = v.Uri.file(await fs.promises.mkdtemp(path.join(home, "Research-")));
+      uri = v.Uri.file(await projects.createProject());
     } else {
       const picked = await win.showOpenDialog({
         canSelectFolders: true,
-        canSelectFiles: false,
+        canSelectFiles: true,
+        filters: { "VS Code workspaces": ["code-workspace"] },
         canSelectMany: false,
       });
       if (!picked) return;

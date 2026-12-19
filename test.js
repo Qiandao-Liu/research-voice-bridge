@@ -324,6 +324,7 @@ test("both READMEs cover the extension settings, commands and voice controls", (
 test("Interface strings and English documentation stay in English", () => {
   for (const file of [
     "extension.js",
+    "workspace.js",
     "package.json",
     "launcher/main.swift",
     "native/main.swift",
@@ -337,5 +338,69 @@ test("Interface strings and English documentation stay in English", () => {
       /\p{Script=Han}/u,
       file,
     );
+  }
+});
+
+const projects = require("./workspace");
+test("Workspace names survive reload, count two prompts only and keep state by project", async () => {
+  const values = new Map();
+  const state = {
+    get: (k, fallback) => values.get(k) ?? fallback,
+    update: (k, x) => values.set(k, x),
+  };
+  const shown = [],
+    sent = [];
+  const store = () => projects.projectStore(state, "one");
+  const load = () =>
+    projects.autoName(
+      store(),
+      async (prompts) => {
+        sent.push(prompts);
+        return "topic";
+      },
+      async (s) => s,
+      (name) => shown.push(name),
+      assert.fail,
+    );
+  await store().update("thread", "t");
+  await load()("讨论 hypothesis");
+  assert.deepEqual(sent, []);
+  const record = load();
+  await Promise.all([record("run a smoke test"), record("third")]);
+  await load()("fourth");
+  assert.deepEqual(sent, [["讨论 hypothesis", "run a smoke test"]]);
+  assert.deepEqual(shown, ["topic"]);
+  assert.equal(store().get("thread"), "t");
+  assert.equal(store().get("namingPrompts"), undefined);
+  assert.equal(projects.projectStore(state, "two").get("thread"), undefined);
+});
+
+test("Workspace files point to stable folders, limit words and never replace another project", async (t) => {
+  const fs = require("node:fs/promises"),
+    path = require("node:path");
+  const root = await fs.mkdtemp(
+    path.join(require("node:os").tmpdir(), "voice-projects-"),
+  );
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const first = await projects.createProject(root),
+    second = await projects.createProject(root);
+  const save = (dir, text) => projects.saveWorkspace(dir, text, root);
+  await assert.rejects(save(root, "test"));
+  await assert.rejects(save(first, "../unsafe"));
+  const name = await save(first, "Search Quality Test Today");
+  assert.equal(name, "search_quality_test");
+  assert.equal(await save(first, name), name);
+  const other = await save(second, name);
+  assert.notEqual(other, name);
+  assert.match(other, /^[a-z]+(_[a-z]+){0,2}$/);
+  for (const [title, dir] of [
+    [name, first],
+    [other, second],
+  ]) {
+    const file = JSON.parse(
+      await fs.readFile(path.join(root, title + ".code-workspace"), "utf8"),
+    );
+    assert.equal(file.folders[0].name, title);
+    assert.equal(path.resolve(root, file.folders[0].path), dir);
   }
 });
