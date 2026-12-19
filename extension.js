@@ -380,11 +380,39 @@ exports.activate = (ctx) => {
     }
     render();
   }
+  async function workspace() {
+    const choice = await win.showQuickPick([
+      { label: "New research folder · 新建研究工作区", fresh: true },
+      { label: "Existing folder · 使用已有文件夹", fresh: false },
+    ]);
+    if (!choice) return;
+    let uri;
+    if (choice.fresh) {
+      const home = path.join(
+        require("node:os").homedir(),
+        "Research Voice Bridge",
+      );
+      await fs.promises.mkdir(home, { recursive: true });
+      uri = v.Uri.file(await fs.promises.mkdtemp(path.join(home, "Research-")));
+    } else {
+      const picked = await win.showOpenDialog({
+        canSelectFolders: true,
+        canSelectFiles: false,
+        canSelectMany: false,
+      });
+      if (!picked) return;
+      uri = picked[0];
+    }
+    await v.commands.executeCommand("vscode.openFolder", uri, true);
+  }
   async function configureAirPods() {
     const option = await win.showQuickPick(
       [
+        {
+          label: "Head tilts only · 仅侧倾（推荐，不占媒体键）",
+          mode: "tilts",
+        },
         { label: "Presses only · 仅按压", mode: "presses" },
-        { label: "Head tilts only · 仅侧倾", mode: "tilts" },
         { label: "Presses and head tilts · 按压和侧倾", mode: "both" },
         { label: "Off · 关闭", mode: "off" },
       ],
@@ -414,6 +442,7 @@ exports.activate = (ctx) => {
     else if (action === "repeat") speakText(last);
   }
   async function start() {
+    if (!cwd) return workspace();
     await open();
     if (audio) return;
     state = "授权或连接中";
@@ -454,6 +483,10 @@ exports.activate = (ctx) => {
     ));
     a.send({
       op: "start",
+      modelDirectory:
+        cfg("recognizer") === "mixed"
+          ? ctx.asAbsolutePath("offline")
+          : undefined,
       ...Object.fromEntries(
         [
           "device",
@@ -499,6 +532,8 @@ exports.activate = (ctx) => {
     await open(id);
   }
   const actions = {
+    workspace,
+    toggle: () => (audio ? stop() : start()),
     airPods: configureAirPods,
     start,
     stop,
@@ -523,7 +558,7 @@ exports.activate = (ctx) => {
       if (!cfg("manual"))
         throw Error("请先启用 researchVoice.manual 并重新启动语音");
       await start();
-      audio.send({ op: "hold" });
+      audio?.send({ op: "hold" });
     },
     ask: async () => {
       const s = await win.showInputBox({

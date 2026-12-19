@@ -8,3 +8,8 @@ package.sh
 teaser/**
 AGENTS.md
 .gitignore
+models/*.bz2.*
+vendor/runtime.tar.bz2
+vendor/c-api.h
+launcher/**
+Start Voice Bridge.app/**

@@ -1,7 +1,12 @@
 #!/bin/bash
 set -eu
 app=Voice.app
-mkdir -p "$app/Contents/MacOS"
+lib="$app/Contents/Frameworks"
+mkdir -p "$app/Contents/MacOS" "$lib"
 cp native/Info.plist "$app/Contents/"
-swiftc -target arm64-apple-macosx14.0 -O native/main.swift native/HeadphoneControls.swift native/TiltDetector.swift -o "$app/Contents/MacOS/Voice"
+echo '2862e2cbd00c5a94e1a939b48f56b9d15f3a7361535e63deb92937d1928539b5  vendor/runtime.tar.bz2' | shasum -a 256 -c -
+tar -xjf vendor/runtime.tar.bz2 --strip-components 2 -C "$lib" '*/lib/libonnxruntime.dylib' '*/lib/libsherpa-onnx-c-api.dylib'
+for f in "$lib"/*.dylib; do codesign -s - --force "$f"; done
+swiftc -target arm64-apple-macosx14.0 -O native/*.swift -import-objc-header vendor/c-api.h \
+  -L "$lib" -lsherpa-onnx-c-api -Xlinker -rpath -Xlinker @executable_path/../Frameworks -o "$app/Contents/MacOS/Voice"
 codesign -s - --force "$app"

@@ -1,8 +1,10 @@
+import AppKit
 import CoreMotion
 import MediaPlayer
 
 // One instance per matched audio route. All state changes are on the main queue.
 final class HeadphoneControls {
+  private let presses: Bool
   private var targets: [(MPRemoteCommand, Any)] = []
   private var motion: CMHeadphoneMotionManager?
   private var detector = TiltDetector()
@@ -11,7 +13,7 @@ final class HeadphoneControls {
 
   init(mode: String, handle: @escaping (String) -> Void) {
     self.handle = handle
-    if mode == "presses" || mode == "both" { registerMediaCommands() }
+    presses = mode == "presses" || mode == "both"
     if mode == "tilts" || mode == "both" { startMotion() }
   }
 
@@ -37,11 +39,23 @@ final class HeadphoneControls {
       }
       targets.append((command, target))
     }
-    playback(false)
     emit("controls", "Media commands registered")
   }
 
+  // Avoid taking media focus while listening or when Music is open.
+  func yieldToMusic() {
+    if !targets.isEmpty && musicOpen { releaseMedia() }
+  }
+  private var musicOpen: Bool {
+    !NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Music").isEmpty
+  }
   func playback(_ playing: Bool) {
+    guard presses else { return }
+    if musicOpen {
+      releaseMedia()
+      return
+    }
+    if playing && targets.isEmpty { registerMediaCommands() }
     guard !targets.isEmpty else { return }
     let center = MPNowPlayingInfoCenter.default()
     // Never expose the transcript in Control Center or on the lock screen.
@@ -84,6 +98,9 @@ final class HeadphoneControls {
   func detach() {
     motion?.stopDeviceMotionUpdates()
     motion = nil
+    releaseMedia()
+  }
+  func releaseMedia() {
     guard !targets.isEmpty else { return }
     for (command, target) in targets {
       command.removeTarget(target)

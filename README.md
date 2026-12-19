@@ -6,7 +6,7 @@ English · [简体中文](README.zh-CN.md)
 
 Your Mac handles speech. The Codex reasoning model you choose works in your local project using your ChatGPT account allowance.
 
-Experimental · Apple Silicon · macOS 14+ · [Install](#install-from-source) · [Troubleshooting](#troubleshooting)
+Experimental · Apple Silicon · macOS 14+ · [Quick start](#open-without-a-terminal) · [Troubleshooting](#troubleshooting)
 
 ![Talk research with Codex. A researcher wearing headphones holds a cup of coffee.](teaser/preview.gif)
 
@@ -14,6 +14,8 @@ Experimental · Apple Silicon · macOS 14+ · [Install](#install-from-source) ·
 
 Once voice mode is on, speak naturally and pause for about two seconds. Codex replies aloud. You can ask a follow-up without touching the keyboard.
 
+> “帮我跑一个 smoke test，然后比较两个模型的 accuracy。”
+>
 > “Why might our test accuracy be unusually high?”
 >
 > “Check for sample IDs that appear in both the training and test sets. Tell me how many you find. Don’t change any files.”
@@ -33,7 +35,7 @@ Say each control phrase **on its own**. Other speech goes to Codex, as do all ty
 
 ## AirPods controls (experimental)
 
-Gestures are off by default. Press **⇧⌘P** and run `Configure AirPods controls` to enable presses, head tilts or both. On [AirPods Pro 2](https://support.apple.com/en-us/111834), **either ear works the same way**.
+Gestures are off by default. **Use tilts only to avoid sharing media controls with Apple Music.** Press **⇧⌘P** and run `Configure AirPods controls` to enable presses, head tilts or both. On [AirPods Pro 2](https://support.apple.com/en-us/111834), **either ear works the same way**.
 
 | Gesture | Default action |
 | --- | --- |
@@ -51,7 +53,7 @@ Gestures control playback and report status. They cannot submit prompts, approve
 
 | Use it for | Keep in mind |
 | --- | --- |
-| Discuss ideas, code and results in Mandarin or English | Recognition uses one language at a time. Mixed speech, names and formulas can be misheard. Some alerts remain in Chinese. |
+| Discuss ideas, code and results in Mandarin or English | Local SenseVoice Small INT8 accepts both languages in one sentence. Check technical terms, names and formulas in the transcript. Some alerts remain in Chinese. |
 | Ask Codex to inspect files or run a small test | The workspace is read-only by default. Some actions require approval on screen. Voice cannot grant permission. |
 | Ask a new question while Codex works | Speaking while wearing your configured headphones can interrupt playback. The new question waits behind the active turn. Failure or interruption clears the queue. |
 | Check progress while away from the keyboard | Stay within audio range of your Mac and keep VS Code open. Status covers the Codex turn only. External jobs may continue independently. |
@@ -59,7 +61,15 @@ Gestures control playback and report status. They cannot submit prompts, approve
 
 **Privacy.** Listening is off by default. Use voice mode in a private space. Nearby speech can become a request. The Mac processes speech locally without saving audio files. Prompts and task context go to Codex under your account settings.
 
-## Install from source
+## Open without a terminal
+
+1. Install Apple Silicon VS Code and the official Codex extension. Sign in with ChatGPT.
+2. In Finder, double-click **Start Voice Bridge.app** inside the trusted clone. Choose **New** for a fresh folder under ~/Research Voice Bridge or **Open** for an existing folder or .code-workspace file. Keep the app inside the repository. It assembles and installs the extension on first launch or upgrade. No Node, Python or developer tools are needed for this path.
+3. In VS Code, trust only folders you recognize. Click **Voice** or press **⇧⌥⌘V** (`Toggle voice mode`). Grant microphone access. The launcher leaves the mic off until you choose to listen. Use **⇧⌥⌘W** (`Open workspace`) for another project. If already open, reload the window after upgrading.
+
+The launcher is locally signed and not notarized. If macOS blocks it, review the source and use the build instructions below. The clone includes the [model and licenses](models/README.md). Only speech runs offline. Codex still requires connectivity.
+
+## Build from source (optional)
 
 You need an Apple Silicon Mac, local **arm64 VS Code 1.96+**, Xcode Command Line Tools, Node.js 22+, npm and a ChatGPT account with Codex access.
 
@@ -78,13 +88,13 @@ You need an Apple Silicon Mac, local **arm64 VS Code 1.96+**, Xcode Command Line
    code --install-extension ./research-voice-bridge.vsix
    ```
 
-The repository ships source. The build compiles and ad hoc signs the Swift helper, runs the offline tests and uses `npx` to fetch the packaging tool. The helper is not notarized. Review the source before building.
+The build compiles and ad hoc signs the Swift helper, runs the offline tests and uses `npx` to fetch the packaging tool. The helper is not notarized. Review the source before building.
 
 ## Your first conversation
 
 1. **Check the connection with text.** Open a trusted local research folder in VS Code. Press **⇧⌘P** and search for `Voice Bridge:` before each command below. Run `Choose model and effort`, select a model and reasoning level, then use `Send text` to ask “What is data leakage?” Open `Show transcript` to see the requested model, effort and reply. This works without microphone access.
-2. **Choose a language and device.** In VS Code **User Settings**, search for `researchVoice`. Set `researchVoice.locale` to `en-US` for English or leave it at `zh-CN` for Mandarin. In **System Settings → Sound**, select AirPods for both input and output. For other headphones, set `researchVoice.device` to a shared part of both device names. Clear it to try the built-in microphone and speakers.
-3. **Start talking.** Click `Voice` in the status bar or run `Start listening`. Grant microphone and speech recognition access. Wait for `监听中` (listening), then speak and pause for about two seconds. Codex receives the transcription and the bridge reads the response aloud as sentences arrive. Ask a follow-up without pressing a key.
+2. **Choose a language and device.** In VS Code **User Settings**, search for `researchVoice`. Keep `mixed` for bilingual speech. With Apple Speech, set `researchVoice.locale` to `en-US` for English or `zh-CN` for Mandarin. In **System Settings → Sound**, select AirPods for both input and output. For other headphones, set `researchVoice.device` to a shared part of both device names. Clear it to try the built-in microphone and speakers.
+3. **Start talking.** Click `Voice` in the status bar or run `Start listening`. Grant microphone access and, for Apple Speech only, speech recognition access. Wait for `监听中` (listening), then speak and pause for about two seconds. Codex receives the transcription and the bridge reads the response aloud as sentences arrive. Ask a follow-up without pressing a key.
 4. **Finish.** Say “end voice mode” or run `Stop voice mode`. This closes the microphone and stops playback. **Active and queued requests can still run.** To interrupt an active task, use `Interrupt current turn` and check the transcript.
 
 ### Models and conversation history
@@ -99,8 +109,9 @@ Search for `researchVoice` in **User Settings**. Stop and restart voice mode aft
 
 | Setting | Default | How to use it |
 | --- | --- | --- |
-| `researchVoice.locale` | `zh-CN` | Choose one installed on-device recognition language. Mixed-language speech, formulas and names may be misheard. |
-| `researchVoice.terms` | Codex, Python, PyTorch, gradient descent, reasoning effort | Add technical terms separated by commas. |
+| `researchVoice.recognizer` | `mixed` | SenseVoice for Mandarin and English. Choose `apple` for system speech. Restart voice mode after changing. |
+| `researchVoice.locale` | `zh-CN` | Apple only. Choose one installed on-device recognition language. Mixed-language speech, formulas and names may be misheard. |
+| `researchVoice.terms` | Codex, Python, PyTorch, gradient descent, reasoning effort | Apple only. Add technical terms separated by commas. |
 | `researchVoice.device` | `AirPods` | Both default device names must contain this text. An empty value pauses listening during playback, disabling spoken interruption. |
 | `researchVoice.airPodsControls` | `off` | Choose `presses`, `tilts`, `both` or `off`. |
 | `researchVoice.gestureActions` | See AirPods table | In User Settings JSON map `next`, `previous`, `tiltLeft` or `tiltRight` to `mute`, `repeat`, `status` or `none`. Single press is fixed. |
@@ -134,12 +145,12 @@ Search for `researchVoice` in **User Settings**. Stop and restart voice mode aft
 | `本地识别不可用` (local recognition unavailable) or no microphone | Check the installed language and **Privacy & Security → Microphone / Speech Recognition** for VS Code or Research Voice Bridge. Restart VS Code after granting access. Try text while diagnosing. |
 | `按键待机` (manual standby) | Press **⌘⌥V** to start recording, or disable manual mode and restart voice mode. |
 | Cannot resume a session | Check the folder, close any other client using that thread, or start a new session. |
-| Presses control another player | macOS chooses the active player. Pause other media and try again during a spoken reply. Keyboard media keys may trigger the same actions. |
+| Presses control another player | The bridge only requests media keys during speech or paused speech and yields when Music is open. macOS can still launch Music on a physical press. Use tilts or voice instead. |
 | Tilts do nothing | Check Motion permission and open `Show transcript` for AirPods messages. |
 
 ## Development and testing
 
-The Swift helper handles speech. The extension talks to Codex App Server over stdio JSON-RPC. See the [architecture notes](ARCHITECTURE.md) and [manual checklist](CHECKLIST.md) (both in Chinese).
+The Swift helper handles speech. Rebuild the Finder launcher with `bash launcher/build.sh`. The extension talks to Codex App Server over stdio JSON-RPC. See the [architecture notes](ARCHITECTURE.md) and [manual checklist](CHECKLIST.md) (both in Chinese).
 
 - `npm test` runs offline checks including simulated turns. Physical gestures, media routing, reconnection, permissions, sleep and long sessions still need manual testing.
 - `node smoke.js` optionally uses the local Codex CLI and **one real subscription request** in a temporary folder to check text and session recovery. It does not use the microphone.

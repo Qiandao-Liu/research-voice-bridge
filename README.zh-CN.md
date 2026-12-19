@@ -6,7 +6,7 @@
 
 Mac 负责听写和朗读。你选用的 Codex 推理模型在本地项目中执行任务，使用你的 ChatGPT 账户额度。
 
-实验版 · Apple Silicon · macOS 14+ · [安装](#从源码安装) · [常见问题](#常见问题)
+实验版 · Apple Silicon · macOS 14+ · [双击启动](#双击启动无需终端) · [常见问题](#常见问题)
 
 ![戴上耳机，边喝咖啡边和 Codex 讨论研究。](teaser/preview.gif)
 
@@ -14,6 +14,8 @@ Mac 负责听写和朗读。你选用的 Codex 推理模型在本地项目中执
 
 打开语音模式后，像平常聊天一样提问，说完停顿约两秒。听到 Codex 的回答后，可以直接追问，不用按键。
 
+> “帮我跑一个 smoke test，然后比较两个模型的 accuracy。”
+>
 > “为什么我们的测试准确率这么高？”
 >
 > “检查一下训练集和测试集中有没有重复的样本 ID。告诉我有多少个，别改文件。”
@@ -33,7 +35,7 @@ Mac 负责听写和朗读。你选用的 Codex 推理模型在本地项目中执
 
 ## AirPods 控制（实验性）
 
-手势默认关闭。按 **⇧⌘P** 运行 `Configure AirPods controls`，选择仅按压、仅侧倾或两者都用。以 [AirPods Pro 2](https://support.apple.com/en-us/111834) 为例，**左右耳按压效果相同**。
+手势默认关闭。**建议选仅侧倾，避免与 Apple Music 共用媒体键。**按 **⇧⌘P** 运行 `Configure AirPods controls`，选择仅按压、仅侧倾或两者都用。以 [AirPods Pro 2](https://support.apple.com/en-us/111834) 为例，**左右耳按压效果相同**。
 
 | 手势 | 默认操作 |
 | --- | --- |
@@ -51,7 +53,7 @@ Mac 负责听写和朗读。你选用的 Codex 推理模型在本地项目中执
 
 | 使用场景 | 功能边界 |
 | --- | --- |
-| 用普通话或英语讨论想法、代码和实验结果 | 每次使用一种识别语言。中英混说、专名和公式可能识别不准。部分提示固定为中文。 |
+| 用普通话或英语讨论想法、代码和实验结果 | 默认用本机 SenseVoice Small INT8 识别同一句中的中英文。请核对专业术语、专名和公式。部分提示固定为中文。 |
 | 让 Codex 检查文件或跑一个小测试 | 工作区默认只读。部分操作需要在屏幕上审批，不能通过语音授权。 |
 | 在 Codex 工作时追问 | 戴上已配置的耳机后，开口可以打断朗读。新问题会排在当前任务之后。任务失败或中断会清空队列。 |
 | 离开键盘时查询进度 | 请保持在 Mac 的音频连接范围内，并让 VS Code 保持运行。状态只反映当前 Codex 任务，外部作业可能独立运行。 |
@@ -59,7 +61,15 @@ Mac 负责听写和朗读。你选用的 Codex 推理模型在本地项目中执
 
 **隐私。** 监听默认关闭。请在私密环境中使用，旁人的话也可能被当成请求。Mac 在本机识别语音，不保存音频文件。提示词和任务上下文会按账户设置发送给 Codex。
 
-## 从源码安装
+## 双击启动，无需终端
+
+1. 安装 Apple Silicon 版 VS Code 和官方 Codex 扩展，用 ChatGPT 登录。
+2. 在 Finder 里双击可信克隆目录中的 **Start Voice Bridge.app**。选 **新建工作区** 在 ~/Research Voice Bridge 下创建新文件夹，或选 **已有工作区** 打开已有文件夹或 .code-workspace 文件。请保留启动器在仓库中的位置。首次运行或升级时自动组装并安装扩展，无需 Node、Python 或开发工具。
+3. 在 VS Code 中只信任你认识的文件夹。点击 **Voice** 或按 **⇧⌥⌘V**（`Toggle voice mode`）开始监听，并授予麦克风权限。启动器不会自动开麦。按 **⇧⌥⌘W**（`Open workspace`）可另开项目。升级后如窗口已打开，请重新加载。
+
+启动器经过本地签名，未经 Apple 公证。如 macOS 阻止运行，请审查源码后按下文构建。仓库已包含[模型与许可](models/README.md)。语音识别离线运行，Codex 仍需要联网。
+
+## 从源码构建（可选）
 
 需要 Apple Silicon Mac、本机 **arm64 版 VS Code 1.96+**、Xcode Command Line Tools、Node.js 22+、npm，以及有 Codex 使用权限的 ChatGPT 账户。
 
@@ -78,13 +88,13 @@ Mac 负责听写和朗读。你选用的 Codex 推理模型在本地项目中执
    code --install-extension ./research-voice-bridge.vsix
    ```
 
-仓库提供源码。构建脚本会编译 Swift 语音助手、进行本地临时签名（ad hoc）、运行离线测试，并通过 `npx` 获取打包工具。语音助手未经 Apple 公证，请在构建前审查源码。
+构建脚本会编译 Swift 语音助手、进行本地临时签名（ad hoc）、运行离线测试，并通过 `npx` 获取打包工具。语音助手未经 Apple 公证，请在构建前审查源码。
 
 ## 第一次对话
 
 1. **先用文字验证连接。** 在 VS Code 打开受信任的本地研究项目文件夹。按 **⇧⌘P** 打开命令面板，搜索 `Voice Bridge:` 即可找到下文的命令。运行 `Choose model and effort` 选择模型和推理强度，再用 `Send text` 提问“什么是数据泄漏？”打开 `Show transcript` 查看本轮请求的模型、推理强度和回复。这一步无需麦克风权限。
-2. **设置语言和设备。** 在 VS Code **用户设置**中搜索 `researchVoice`。普通话保留默认的 `researchVoice.locale` 值 `zh-CN`，英语改为 `en-US`。在 **系统设置 → 声音** 中将输入和输出都选为 AirPods。使用其他耳机时，把 `researchVoice.device` 改为两个设备名称中共有的字样。要试用内置麦克风和扬声器，请清空这个值。
-3. **开始说话。** 点击状态栏的 `Voice` 或运行 `Start listening`。允许访问麦克风和语音识别。看到 `监听中` 后说话，说完停顿约两秒。扩展自动把转写文本提交给 Codex，收到完整句子后就开始朗读。接着可以直接追问，无需按键。
+2. **设置语言和设备。** 在 VS Code **用户设置**中搜索 `researchVoice`。中英混说保留默认的 `mixed`。使用 Apple 识别时将 `researchVoice.locale` 设为普通话 `zh-CN` 或英语 `en-US`。在 **系统设置 → 声音** 中将输入和输出都选为 AirPods。使用其他耳机时，把 `researchVoice.device` 改为两个设备名称中共有的字样。要试用内置麦克风和扬声器，请清空这个值。
+3. **开始说话。** 点击状态栏的 `Voice` 或运行 `Start listening`。允许访问麦克风，只有 Apple 模式需要语音识别权限。看到 `监听中` 后说话，说完停顿约两秒。扩展自动把转写文本提交给 Codex，收到完整句子后就开始朗读。接着可以直接追问，无需按键。
 4. **结束对话。** 说“结束语音模式”或运行 `Stop voice mode` 关闭麦克风并停止朗读。**正在运行和排队中的请求仍可能继续执行。** 要中断正在执行的任务，请用 `Interrupt current turn`，然后核对文字记录。
 
 ### 模型和会话历史
@@ -99,8 +109,9 @@ Codex 提供可用的模型和推理档位。扩展按工作区记忆选择，�
 
 | 设置 | 默认值 | 用法 |
 | --- | --- | --- |
-| `researchVoice.locale` | `zh-CN` | 选择一种已安装、支持本机识别的语言。中英混说、公式和专名可能识别不准。 |
-| `researchVoice.terms` | Codex, Python, PyTorch, gradient descent, reasoning effort | 用英文逗号分隔，添加专业术语。 |
+| `researchVoice.recognizer` | `mixed` | SenseVoice 中英混说。可切换到 `apple` 使用系统识别，修改后重启语音模式。 |
+| `researchVoice.locale` | `zh-CN` | 仅 Apple 模式。选择一种已安装、支持本机识别的语言。中英混说、公式和专名可能识别不准。 |
+| `researchVoice.terms` | Codex, Python, PyTorch, gradient descent, reasoning effort | 仅 Apple 模式。用英文逗号分隔，添加专业术语。 |
 | `researchVoice.device` | `AirPods` | 默认输入和输出设备的名称都要包含这个值。留空时，朗读期间暂停监听，无法用语音打断。 |
 | `researchVoice.airPodsControls` | `off` | 可选 `presses`（按压）、`tilts`（侧倾）、`both`（两者）或 `off`（关闭）。 |
 | `researchVoice.gestureActions` | 见 AirPods 表格 | 在用户设置 JSON 中把 `next`、`previous`、`tiltLeft` 或 `tiltRight` 映射为 `mute`（静音）、`repeat`（重读）、`status`（状态）或 `none`（禁用）。单按功能固定。 |
@@ -134,12 +145,12 @@ Codex 提供可用的模型和推理档位。扩展按工作区记忆选择，�
 | `本地识别不可用` 或麦克风无法使用 | 检查本机已安装的语言，并在 **隐私与安全性 → 麦克风 / 语音识别** 中查看 VS Code 或 Research Voice Bridge 的权限。授权后重启 VS Code。排查期间可以用文字交流。 |
 | `按键待机` | 按 **⌘⌥V** 开始录音，或关闭按键模式后重启语音模式。 |
 | 会话无法恢复 | 检查项目目录，关闭其他正在使用该会话的客户端，或新建会话。 |
-| 按压控制了其他播放器 | macOS 决定哪个播放器接收指令。请先暂停其他播放器，再在听取回复时重试。键盘媒体键也可能触发同样的操作。 |
+| 按压控制了其他播放器 | 仅朗读或暂停朗读时申请媒体键，音乐 App 打开时让出。实体按压仍可能由 macOS 启动音乐，请改用侧倾或语音。 |
 | 侧倾没反应 | 检查运动权限，并在 `Show transcript` 查看 AirPods 消息。 |
 
 ## 开发与测试
 
-Swift 助手负责语音处理。扩展通过标准输入输出上的 JSON-RPC 与 Codex App Server 通信。详见[架构说明](ARCHITECTURE.md)和[人工验收清单](CHECKLIST.md)（均为中文）。
+Swift 助手负责语音处理。运行 `bash launcher/build.sh` 重新构建 Finder 启动器。扩展通过标准输入输出上的 JSON-RPC 与 Codex App Server 通信。详见[架构说明](ARCHITECTURE.md)和[人工验收清单](CHECKLIST.md)（均为中文）。
 
 - `npm test` 运行离线检查，包含模拟多轮对话。实体耳机手势、媒体指令路由、断开重连、系统权限、休眠和长时间运行仍需人工验证。
 - 可选的 `node smoke.js` 使用本机 Codex CLI，在临时目录发送**一次真实的订阅请求**，验证文字对话和会话恢复。不会使用麦克风。

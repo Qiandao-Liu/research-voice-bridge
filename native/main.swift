@@ -28,6 +28,11 @@ func device(_ selector: AudioObjectPropertySelector) -> String {
 final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
   let synth = AVSpeechSynthesizer()
   var cfg = Message()
+  var mixed: MixedRecognizer?
+  var buffer = SpeechBuffer()
+  var pieces = ""
+  var continuing = false
+  let decoding = DispatchQueue(label: "local.mixed.decode")
   var engine: AVAudioEngine?
   var task: SFSpeechRecognitionTask?
   var recognizer: SFSpeechRecognizer?
@@ -50,9 +55,22 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     synth.delegate = self
     silence = m["silence"] as? Double ?? 1.6
     manual = m["manual"] as? Bool ?? false
+    if let directory = m["modelDirectory"] as? String {
+      status("正在加载 SenseVoice")
+      guard let recognizer = MixedRecognizer(directory) else {
+        emit("error", "Cannot load SenseVoice. Reinstall the full VSIX or select Apple Speech.")
+        return
+      }
+      mixed = recognizer
+    }
+    let localOnly = mixed != nil
     AVCaptureDevice.requestAccess(for: .audio) { ok in
       guard ok else {
         emit("error", "请允许麦克风权限")
+        return
+      }
+      if localOnly {
+        DispatchQueue.main.async { self.ready = true }
         return
       }
       SFSpeechRecognizer.requestAuthorization { auth in
@@ -68,6 +86,9 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
   }
   func reset() {
     generation += 1
+    buffer = SpeechBuffer()
+    pieces = ""
+    continuing = false
     engine?.stop()
     engine?.inputNode.removeTap(onBus: 0)
     engine = nil
@@ -85,6 +106,62 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     let text = (accumulated + partial).trimmingCharacters(in: .whitespacesAndNewlines)
     reset()
     if !text.isEmpty { emit("text", text) }
+  }
+  func submitMixed(final: Bool) {
+    guard let mixed else { return }
+    let part = buffer
+    let token = generation
+    buffer = SpeechBuffer(rate: part.rate)
+    continuing = !final
+    decoding.async {
+      let text = part.detected ? mixed.decode(part.samples, rate: part.rate) : ""
+      DispatchQueue.main.async {
+        guard token == self.generation else { return }
+        if !text.isEmpty { self.pieces += (self.pieces.isEmpty ? "" : " ") + text }
+        if final {
+          let result = self.pieces
+          self.pieces = ""
+          if !result.isEmpty { emit("text", result) }
+        }
+      }
+    }
+  }
+  func captureMixed() {
+    let audio = AVAudioEngine()
+    let node = audio.inputNode
+    let f = node.outputFormat(forBus: 0)
+    guard f.sampleRate > 0 && f.channelCount > 0 else {
+      status("麦克风不可用")
+      return
+    }
+    buffer = SpeechBuffer(rate: Int(f.sampleRate))
+    let token = generation
+    node.installTap(onBus: 0, bufferSize: 1024, format: f) { pcm, _ in
+      guard let data = pcm.floatChannelData?[0] else { return }
+      let chunk = Array(UnsafeBufferPointer(start: data, count: Int(pcm.frameLength)))
+      DispatchQueue.main.async {
+        guard token == self.generation, !self.manual || self.held else { return }
+        let active = self.buffer.detected
+        self.buffer.append(chunk)
+        if !active && self.buffer.detected && self.speaking { emit("barge", "yes") }
+        if !self.manual && (self.buffer.detected || self.continuing)
+          && Double(self.buffer.quiet) >= self.silence * f.sampleRate
+        {
+          self.submitMixed(final: true)
+        } else if self.buffer.samples.count >= self.buffer.rate * 22 {
+          self.submitMixed(final: false)
+        }
+      }
+    }
+    engine = audio
+    do {
+      try audio.start()
+      status("监听中 · 中英 SenseVoice")
+    } catch {
+      reset()
+      status(error.localizedDescription)
+      retry = Date().addingTimeInterval(2)
+    }
   }
   func listen() {
     guard
@@ -208,12 +285,18 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
       }
       if speaking { controls?.playback(!paused) }
     }
+    controls?.yieldToMusic()
     if manual && !held {
       status("按键待机")
       return
     }
     if speaking && match.isEmpty {
       status("扬声器保护")
+      return
+    }
+    if mixed != nil {
+      if engine?.isRunning == false { reset() }
+      if engine == nil && Date() >= retry { captureMixed() }
       return
     }
     if !manual && (!partial.isEmpty || !accumulated.isEmpty)
@@ -233,7 +316,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     endPlayback()
   }
   func endPlayback() {
-    if speaking { controls?.playback(false) }
+    controls?.releaseMedia()
     speaking = false
     paused = false
     emit("speaking", "no")
@@ -255,7 +338,16 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
       cfg["airPodsControls"] = m["mode"]
     case "hold":
       held.toggle()
-      if !held { finish() } else { stop() }
+      if held {
+        stop()
+      } else if mixed != nil {
+        engine?.stop()
+        engine?.inputNode.removeTap(onBus: 0)
+        engine = nil
+        submitMixed(final: true)
+      } else {
+        finish()
+      }
     case "say":
       guard ready, !route.isEmpty, !lastStatus.hasPrefix("等待"), let text = m["text"] as? String
       else { return }
@@ -288,6 +380,25 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     default: break
     }
   }
+}
+// Exercise the same offline decoder on local test files without opening a microphone.
+if CommandLine.arguments.dropFirst().first == "--transcribe" {
+  let args = CommandLine.arguments
+  guard args.count >= 4, let model = MixedRecognizer(args[2]) else { exit(2) }
+  for file in args.dropFirst(3) {
+    let wav = try AVAudioFile(forReading: URL(fileURLWithPath: file))
+    let f = wav.processingFormat
+    guard wav.length > 0, wav.length <= Int64(f.sampleRate * 30),
+      let b = AVAudioPCMBuffer(pcmFormat: f, frameCapacity: AVAudioFrameCount(wav.length))
+    else { exit(3) }
+    try wav.read(into: b)
+    let a = Array(UnsafeBufferPointer(start: b.floatChannelData![0], count: Int(b.frameLength)))
+    let start = Date()
+    let text = model.decode(a, rate: Int(f.sampleRate))
+    emit("text", text)
+    emit("ms", String(Int(-start.timeIntervalSinceNow * 1000)))
+  }
+  exit(0)
 }
 if CommandLine.arguments.contains("--probe") {
   emit("input", device(kAudioHardwarePropertyDefaultInputDevice))

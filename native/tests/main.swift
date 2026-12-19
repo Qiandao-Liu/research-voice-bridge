@@ -37,3 +37,20 @@ precondition(simulate([center, (26, 90), center]).isEmpty)  // prolonged lean
 precondition(simulate([center, right, (0, 0), center]).isEmpty)  // sensor gap
 precondition(simulate([center, left, center], pitch: 0.7).isEmpty)  // looking down
 print("Head tilt detection passed")
+
+for rate in [16000, 48000] {
+  var audio = SpeechBuffer(rate: rate)
+  let silence = [Float](repeating: 0, count: rate / 20)
+  let sound = [Float](repeating: 0.08, count: rate / 20)
+  for _ in 0..<600 { audio.append(silence) }
+  precondition(!audio.detected && audio.samples.count <= rate / 3)
+  audio.append(sound)
+  for _ in 0..<10 { audio.append(silence) }
+  precondition(!audio.detected)
+  for _ in 0..<5 { audio.append(sound) }
+  precondition(audio.detected && audio.quiet == 0)
+  for _ in 0..<36 { audio.append(silence) }
+  precondition(audio.detected && audio.quiet == rate * 18 / 10)
+  audio.append(sound)
+  precondition(audio.quiet == 0)
+}

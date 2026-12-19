@@ -6,7 +6,7 @@
     "type": "git",
     "url": "https://github.com/Qiandao-Liu/research-voice-bridge.git"
   },
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "local-research",
   "engines": {
     "vscode": "^1.96.0"
@@ -90,12 +90,30 @@
       {
         "command": "researchVoice.airPods",
         "title": "Voice Bridge: Configure AirPods controls"
+      },
+      {
+        "command": "researchVoice.workspace",
+        "title": "Voice Bridge: Open workspace"
+      },
+      {
+        "command": "researchVoice.toggle",
+        "title": "Voice Bridge: Toggle voice mode"
       }
     ],
     "keybindings": [
       {
         "command": "researchVoice.hold",
         "key": "cmd+alt+v",
+        "when": "isMac"
+      },
+      {
+        "command": "researchVoice.toggle",
+        "key": "cmd+alt+shift+v",
+        "when": "isMac"
+      },
+      {
+        "command": "researchVoice.workspace",
+        "key": "cmd+alt+shift+w",
         "when": "isMac"
       }
     ],
@@ -241,6 +259,16 @@
             }
           },
           "description": "Map next/previous media commands and head tilts to local actions. Play/pause always controls speech playback."
+        },
+        "researchVoice.recognizer": {
+          "type": "string",
+          "enum": [
+            "mixed",
+            "apple"
+          ],
+          "default": "mixed",
+          "scope": "application",
+          "description": "Local SenseVoice Small for mixed Mandarin and English, or Apple Speech for the selected locale. Restart voice mode to switch."
         }
       }
     }

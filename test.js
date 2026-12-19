@@ -43,7 +43,7 @@ test("headphone actions are opt-in, mode-specific and local only", () => {
 });
 
 test(
-  "native tilt recognition handles motion, timing and cooldown",
+  "native head tilts and speech buffering at 16 and 48 kHz",
   { skip: process.platform !== "darwin" },
   () => {
     const fs = require("node:fs"),
@@ -56,7 +56,13 @@ test(
     try {
       execFileSync(
         "swiftc",
-        ["native/TiltDetector.swift", "native/tests/main.swift", "-o", bin],
+        [
+          "native/TiltDetector.swift",
+          "native/SpeechBuffer.swift",
+          "native/tests/main.swift",
+          "-o",
+          bin,
+        ],
         { cwd: __dirname },
       );
       execFileSync(bin);
@@ -74,7 +80,11 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
     state = new Map(),
     subs = [];
   let event, hear, changeSettings;
-  const settings = { terms: "Codex", airPodsControls: "off" };
+  const settings = {
+    recognizer: "mixed",
+    terms: "Codex",
+    airPodsControls: "off",
+  };
   const bar = { show() {} };
   const tick = () => new Promise((r) => setImmediate(r));
   class Fake {
@@ -164,7 +174,8 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
       update: (k, v) => state.set(k, v),
     },
   });
-  await commands.start();
+  await commands.toggle();
+  assert.equal(spoken[0].modelDirectory, "offline");
   const done = () => event("turn/completed", { turn: { status: "completed" } });
   for (let n = 0; n < 10; n++) {
     hear({ text: "讨论 hypothesis " + n });
@@ -224,10 +235,22 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
   await tick();
   assert.equal(calls.at(-1).method, "turn/interrupt");
   done();
-  await commands.stop();
+  await commands.toggle();
   const end = spoken.length;
   hear({ gesture: "previous" });
   assert.equal(spoken.length, end);
+  settings.recognizer = "apple";
+  await commands.start();
+  assert.equal(spoken.at(-1).modelDirectory, undefined);
+  await commands.stop();
+  const opened = [];
+  vscode.window.showQuickPick = (items) => items.find((x) => x.fresh === false);
+  vscode.window.showOpenDialog = () => [{ fsPath: "/example" }];
+  vscode.commands.executeCommand = (...args) => opened.push(args);
+  await commands.workspace();
+  assert.deepEqual(opened, [
+    ["vscode.openFolder", { fsPath: "/example" }, true],
+  ]);
 });
 
 test("both READMEs cover the extension settings, commands and voice controls", () => {
