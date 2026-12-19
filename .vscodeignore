@@ -5,3 +5,6 @@ build.sh
 test.js
 smoke.js
 package.sh
+teaser/**
+AGENTS.md
+.gitignore

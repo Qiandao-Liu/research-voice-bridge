@@ -152,3 +152,48 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
   done();
   await commands.stop();
 });
+
+test("both READMEs cover the extension settings, commands and voice controls", () => {
+  const { readFileSync } = require("node:fs");
+  const { commands, configuration } = require("./package.json").contributes;
+  const names = [
+    ...commands.map(({ title }) => title.replace(/^Voice Bridge: /, "")),
+    ...Object.keys(configuration.properties),
+  ];
+  for (const file of ["README.md", "README.zh-CN.md"]) {
+    const doc = readFileSync(
+      require("node:path").join(__dirname, file),
+      "utf8",
+    );
+    for (const name of names) {
+      assert.ok(doc.includes("`" + name + "`"), file + " is missing " + name);
+    }
+
+    // In both guides, the first two columns of the controls table are spoken phrases.
+    const table = doc
+      .split("\n\n")
+      .find((part) => part.startsWith("| English | 中文 |"));
+    assert.ok(table, file + " is missing its voice controls table");
+    const actions = new Set();
+    for (const row of table.split("\n").slice(2)) {
+      const [, english, chinese] = row.split("|");
+      const action = core.command(english);
+      assert.ok(action, file + " has an unknown phrase " + english);
+      assert.equal(core.command(chinese), action, file + " mismatched " + row);
+      actions.add(action);
+    }
+    assert.deepEqual(
+      actions,
+      new Set([
+        "stop",
+        "resume",
+        "repeat",
+        "status",
+        "cancel",
+        "higher",
+        "note",
+        "end",
+      ]),
+    );
+  }
+});

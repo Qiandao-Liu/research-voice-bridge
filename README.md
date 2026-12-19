@@ -1,70 +1,107 @@
 # Research Voice Bridge
 
-**A hands-free research conversation with Codex, inside VS Code.**
+English · [简体中文](README.zh-CN.md)
 
-[中文文档](README.zh-CN.md) | English
+**Talk through a research idea with Codex, then ask it to run a small test in your VS Code project.** Keep your Mac nearby, put on your headphones and listen to the results while you pace or make coffee.
 
-Research Voice Bridge is an experimental VS Code extension for talking through a local research workspace. A native macOS helper recognizes speech and reads responses aloud; the extension connects to the Codex App Server. Ask a question, listen while you work, and use short voice commands to control the conversation.
+![A researcher asks about unusually high test accuracy. Codex checks for overlap and finds three shared samples.](teaser/preview.gif)
 
-> **Early-stage software:** Apple Silicon and macOS 14 or later only. Use it in a private, trusted environment: speech can be misrecognized, and another person's voice may be interpreted as an instruction. Listening is off by default.
+[Download the narrated teaser (26.5 s)](teaser/research-voice-bridge.mp4?raw=true) · [Transcript and animation source](teaser/README.md) · Simulated example with synthetic voices
 
-## Why use it?
+> **Experimental · Apple Silicon · macOS 14+**
+> The extension runs in local VS Code. Voice mode starts only when you turn it on. Use it in a private space where other voices are unlikely to trigger requests.
 
-**Keep the conversation moving.** Discuss an experiment, ask for an explanation of a code path, or request a summary without switching constantly between typing and reading.
+## Install from source
 
-**Stay in your workspace.** Use Codex in a local VS Code folder, with a transcript and a text-only fallback when you want to check what was said.
+You need an Apple Silicon Mac, local **arm64 VS Code 1.96+**, Xcode Command Line Tools, Node.js 22+, npm and a ChatGPT account with Codex access. Use a trusted local folder. Remote and virtual workspaces are unsupported. In a multi-root workspace, the bridge uses the first folder.
 
-**Use Chinese or English.** The recognizer supports zh-CN and en-US, and the extension provides voice controls in both languages. Recognition quality and technical vocabulary vary.
+1. Install the official Codex extension in VS Code and sign in with ChatGPT. The bridge looks for its bundled Codex CLI. If you use a standalone CLI, run `codex login` with ChatGPT and set `researchVoice.codexPath` to the absolute path printed by `command -v codex`. Requests use your account allowance. An API key alone will not work.
+2. Clone the repository and build the extension in Terminal. If you already have the source, run just the last command from the repository root.
 
-**Keep a human in the loop.** The default is read-only with approval requests surfaced in VS Code. These controls reduce risk; they are not a guarantee of safety.
+   ```sh
+   git clone https://github.com/Qiandao-Liu/research-voice-bridge.git
+   cd research-voice-bridge
+   bash package.sh
+   ```
 
-## Good fit
+3. In VS Code, open **Extensions → … → Install from VSIX…** and select `research-voice-bridge.vsix` from that folder. If the `code` command is available, you can instead run the following in the same directory.
 
-Talk through research code or results while pacing, use spoken summaries to revisit a long discussion, or brainstorm the next experiment while keeping the transcript available for review. It is not a substitute for checking code, results, or consequential actions yourself.
+   ```sh
+   code --install-extension ./research-voice-bridge.vsix
+   ```
 
-## Requirements
+The repository ships source. The build compiles and ad hoc signs the Swift helper, runs the offline tests and uses `npx` to fetch the packaging tool. The helper is not notarized. Review the source before building.
 
-Apple Silicon Mac, macOS 14+, local arm64 VS Code 1.96+, and a trusted local workspace. A supported Codex CLI and ChatGPT login are required. To build from source, install Xcode Command Line Tools, Node.js 22+ and npm. Microphone and speech-recognition permissions are needed for voice mode.
+## Your first conversation
 
-## Build and install
+1. **Check the connection with text.** Open your research folder in VS Code. Press **⇧⌘P** and search for `Voice Bridge:` before each command below. Run `Choose model and effort`, select a model and reasoning level, then use `Send text` to ask “What is data leakage?” Open `Show transcript` to see the requested model, effort and reply. This works without microphone access.
+2. **Choose a language and device.** In VS Code **User Settings**, search for `researchVoice`. Set `researchVoice.locale` to `en-US` for English or leave it at `zh-CN` for Mandarin. In **System Settings → Sound**, select AirPods for both input and output. For other headphones, set `researchVoice.device` to a shared part of both device names. Clear it to try the built-in microphone and speakers.
+3. **Start talking.** Click `Voice` in the status bar or run `Start listening`. Grant microphone and speech recognition access. Wait for `监听中` (listening), then speak and pause for about two seconds. Codex receives the transcription and the bridge reads the response aloud as sentences arrive. Ask a follow-up without pressing a key.
+4. **Finish.** Say “end voice mode” or run `Stop voice mode`. This closes the microphone and stops playback. **Active and queued requests can still run.** To interrupt an active task, use `Interrupt current turn` and check the transcript.
 
-The repository contains source; generated app and VSIX artifacts are not committed. From the project directory:
+**Try the teaser in a project with training and test data.** Say “Why might our test accuracy be unusually high?” Then try “Check whether any sample IDs appear in both splits. Report the count without changing files.” If approval is requested, inspect it in VS Code. The result depends on your own data.
 
-```sh
-bash package.sh
-code --install-extension ./research-voice-bridge.vsix
-```
+## Voice controls
 
-The packaging script builds the Swift helper, runs tests, and uses `npx` to obtain `@vscode/vsce`. The helper is ad-hoc signed, not notarized. Build only from source you trust. You can also install the resulting VSIX through VS Code's Extensions menu.
+Say a control phrase on its own. Other speech goes to Codex, including “Explain point two” and “Summarize our discussion.” Typed prompts always go to Codex. The recognition language affects what the Mac hears. Some status messages and spoken alerts are in Chinese even with English recognition.
 
-Install the official Codex VS Code extension and sign in with ChatGPT. The bridge prefers its bundled macOS arm64 CLI; alternatively set `researchVoice.codexPath` to a standalone CLI and run `codex login`. The bridge expects a ChatGPT account, not an API key.
+| English | 中文 | Effect |
+| --- | --- | --- |
+| stop speaking | 停止播报 | Silence this turn while the task continues. Also available as `Stop speaking`. |
+| continue | 继续 | Unmute and replay the latest complete message from the beginning. |
+| repeat the conclusion | 重复刚才的结论 | Replay the latest complete message. |
+| experiment status | 当前实验进展如何 | Report pending approval or the current stage, elapsed time and queue length. Also available as `Task status`. |
+| cancel task | 取消当前任务 | Request interruption of the running turn and clear the queue. External jobs may continue. |
+| increase reasoning effort | 提高推理强度 | Move up one level for the next turn, if available. |
+| save this idea | 记下这个想法 | Save the last complete reply in workspace state. Open `Show research notes` to read it. |
+| end voice mode | 结束语音模式 | Stop listening and playback. |
 
-## Start a conversation
+## Sessions and tasks
 
-Open a trusted local folder. In the Command Palette, run `Voice Bridge: Choose model and effort`, then `Voice Bridge: Send text` to test a question. Use `Voice Bridge: Show transcript` to inspect the conversation. Select the desired input and output in macOS Sound settings, then run `Voice Bridge: Start listening` and grant the requested permissions. Wait for the listening status before speaking. Run `Voice Bridge: Stop voice mode` when finished.
+- **Models.** Codex supplies the available models and effort levels. The extension remembers your choices per workspace and falls back to an available default if needed.
+- **History.** The bridge remembers the last thread. Use `New session` for a fresh start or `Resume session` to choose from up to 100 recent threads in the same directory. Restart listening after switching. Codex stores the history. Long threads may load only partially. The bridge does not mirror the official sidebar or editor selection. Avoid using the same thread in two clients at once.
+- **While Codex works.** Speaking through matched headphones can interrupt playback. A new question queues behind the active turn. Failure or interruption clears the queue. Status reflects Codex activity only. If VS Code closes, the bridge exits and ongoing work may stop.
 
-Try “Explain point two” or “Summarize our discussion”. Control phrases include “stop speaking”, “continue”, “repeat the conclusion”, “experiment status”, “cancel task”, “increase reasoning effort”, “save this idea”, and “end voice mode”. Stopping speech is distinct from cancelling a task; review the transcript when accuracy matters.
+## Settings
 
-Search VS Code settings for `researchVoice` to configure locale, vocabulary terms, silence timing, audio device, voices, and other behavior. The default locale is zh-CN; choose en-US for English recognition. Some audio settings take effect on the next voice session.
+Search for `researchVoice` in **User Settings**. Stop and restart voice mode after changing audio settings.
 
-## Privacy and safety
+| Setting | Default | How to use it |
+| --- | --- | --- |
+| `researchVoice.locale` | `zh-CN` | Choose one installed on-device recognition language. Mixed-language speech, formulas and names may be misheard. |
+| `researchVoice.terms` | Codex, Python, PyTorch, gradient descent, reasoning effort | Add technical terms separated by commas. |
+| `researchVoice.device` | `AirPods` | Both default device names must contain this text. An empty value pauses listening during playback, disabling spoken interruption. |
+| `researchVoice.silence` | `1.8` s | Set 0.5–15 seconds. Increase it for thinking pauses. Noise or transcription changes can delay submission. |
+| `researchVoice.manual` | `false` | Enable for push-to-talk. Press **⌘⌥V** or run `Toggle push-to-talk` once to start and again to submit. Wait for listening before speaking and pause briefly after the last word. |
+| `researchVoice.rate` / `researchVoice.volume` | `0.5` / `1` | Adjust speech rate (0.1–0.65) and volume (0–1). |
+| `researchVoice.brief` | `false` | Read only the first two spoken segments of each turn. The transcript keeps the full reply. |
+| `researchVoice.chineseVoice` / `researchVoice.englishVoice` | System defaults | Enter macOS voice IDs. After building, run `Voice.app/Contents/MacOS/Voice --probe` from the repository root to list devices and voices. Segments containing Chinese characters use the Chinese voice. |
+| `researchVoice.codexPath` | Auto-detect | Override the Codex executable path. Reload VS Code after changing it. |
+| `researchVoice.workspaceWrite` | `false` | Allow sandboxed workspace edits. Read the permissions section before enabling it. |
 
-The helper does not save audio files and uses on-device speech recognition. Recognized text enters the local transcript and Codex; conversations and tool context are handled under the account's settings. Research notes are stored in VS Code workspace state. Avoid speaking secrets and review what you share.
+## Permissions and privacy
 
-The default is read-only with an untrusted approval policy. Use `Voice Bridge: Review pending approval` to inspect requests. Voice cannot approve them. Enabling `researchVoice.workspaceWrite` permits workspace changes and may reduce prompts; enable it only when necessary and reload the window. There is no independent safety classifier, and speech recognition, model output, tools, and permissions can all fail. Do not use this unattended for destructive or high-stakes work.
+- The default sandbox is `read-only` with the `untrusted` approval policy. If you see `审批` (approval), run `Review pending approval`. Check the command, directory and reason before choosing **Approve once** or **Decline**. Voice cannot approve actions. Only command and file change requests sent by Codex are shown.
+- Enable `researchVoice.workspaceWrite` only in a project where unattended file edits and deletions are acceptable. Run `Developer: Reload Window` after changing it. This is a user setting that can affect other workspaces. Turn it off and reload when finished.
+- The Swift helper uses on-device recognition and does not save audio files. Transcriptions appear in local output. Prompts and task context go to Codex under your account settings. Keep secrets out of speech and review tool access, including MCP and network access.
+- Speech recognition and output filtering can make mistakes. Verify commands, results and logs. There is no independent spending limit or dangerous-action detector. Avoid unattended costly or destructive tasks. Turn voice mode off before driving.
 
-## How it works
+## Troubleshooting
 
-A Swift helper uses Apple Speech and speech synthesis. The VS Code extension communicates with the Codex App Server over stdio JSON-RPC, manages conversation turns and approvals, and presents a transcript. See [ARCHITECTURE.md](ARCHITECTURE.md) for design notes and [CHECKLIST.md](CHECKLIST.md) for manual validation and open limitations.
+| Symptom | What to check |
+| --- | --- |
+| No models or connection failure | Verify ChatGPT sign-in and the CLI path. Check the transcript before retrying a failed request. Restart voice mode if the service exits. |
+| `等待耳机` (waiting for headphones) | Reconnect in macOS and reselect both input and output. The bridge retries when they match. Bluetooth audio quality can drop while the mic is active. Switching devices may briefly route sound to speakers. |
+| `本地识别不可用` (local recognition unavailable) or no microphone | Check the installed language and **Privacy & Security → Microphone / Speech Recognition** for VS Code or Research Voice Bridge. Restart VS Code after granting access. Try text while diagnosing. |
+| `按键待机` (manual standby) | Press **⌘⌥V** to start recording, or disable manual mode and restart voice mode. |
+| Cannot resume a session | Check the folder, close any other client using that thread, or start a new session. |
 
-## Testing and status
+## Development and testing
 
-`npm test` runs the offline unit tests, including speech chunking, command matching, least-privilege settings, and simulated turns. These tests do not replace microphone, Bluetooth, permissions, or real Codex end-to-end testing. Voice recognition, reconnection, and long-running sessions remain experimental; check the manual checklist for outstanding work.
+The Swift helper handles speech. The extension talks to Codex App Server over stdio JSON-RPC. See the [architecture notes](ARCHITECTURE.md) and [manual checklist](CHECKLIST.md) (both in Chinese).
 
-## Contributing
+- `npm test` runs offline checks including simulated turns. Real headset use, reconnection, permissions, sleep and long sessions still need manual testing.
+- `node smoke.js` optionally uses the local Codex CLI and **one real subscription request** in a temporary folder to check text and session recovery. It does not use the microphone.
+- Issues and pull requests are welcome. Include macOS and VS Code versions, reproduction steps, test results and redacted logs. Remove credentials, private transcripts and project data.
 
-Issues and pull requests are welcome. Include your macOS and VS Code versions, steps to reproduce, and relevant redacted logs. Do not post private transcripts, credentials, or workspace contents. Please test changes with `npm test` and describe any manual testing.
-
-## License
-
-MIT. See [LICENSE](LICENSE).
+[MIT License](LICENSE)
