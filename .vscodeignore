@@ -1,0 +1,7 @@
+*.vsix
+*.zip
+native/**
+build.sh
+test.js
+smoke.js
+package.sh

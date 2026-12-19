@@ -1,0 +1,165 @@
+const { spawn } = require("node:child_process");
+const { createInterface } = require("node:readline");
+function pipe(bin, args, cwd, receive, closed) {
+  const child = spawn(bin, args, { cwd, stdio: ["pipe", "pipe", "ignore"] });
+  let ended = false;
+  function end(reason) {
+    if (!ended) {
+      ended = true;
+      closed(String(reason));
+    }
+  }
+  child.once("error", end);
+  child.once("close", (code) => end("exit " + code));
+  child.stdin.on("error", end);
+  createInterface({ input: child.stdout }).on("line", (line) => {
+    let msg;
+    try {
+      msg = JSON.parse(line);
+    } catch {
+      return;
+    }
+    receive(msg);
+  });
+  return {
+    send: (m) => {
+      if (!ended) child.stdin.write(JSON.stringify(m) + "\n");
+    },
+    kill: () => {
+      child.stdin.end();
+      child.kill();
+    },
+  };
+}
+class Server {
+  constructor(bin, cwd, event, exit) {
+    let seq = 0;
+    const pending = new Map();
+    const env = pipe(
+      bin,
+      ["app-server"],
+      cwd,
+      (m) => {
+        if (m.method) return event(m);
+        const cb = pending.get(m.id);
+        if (cb) cb(m);
+      },
+      (e) => {
+        for (const cb of pending.values()) cb({ error: { message: e } });
+        exit(e);
+      },
+    );
+    this.kill = env.kill;
+    this.send = env.send;
+    this.call = (method, params = {}) =>
+      new Promise((resolve, reject) => {
+        const id = ++seq;
+        const timeout = setTimeout(() => {
+          pending.delete(id);
+          reject(Error(method + " timeout"));
+        }, 60000);
+        pending.set(id, (m) => {
+          pending.delete(id);
+          clearTimeout(timeout);
+          m.error ? reject(Error(m.error.message)) : resolve(m.result);
+        });
+        env.send({ method, params, id });
+      });
+  }
+  async setup() {
+    await this.call("initialize", {
+      clientInfo: { name: "research_voice_bridge", version: "0.1.0" },
+    });
+    this.send({ method: "initialized" });
+    if ((await this.call("account/read")).account?.type !== "chatgpt")
+      throw Error("请先运行 codex login，使用 ChatGPT 登录");
+    const data = [];
+    let cursor;
+    do {
+      const page = await this.call("model/list", { cursor });
+      data.push(...page.data);
+      cursor = page.nextCursor;
+    } while (cursor);
+    return data.filter((m) => !m.hidden && m.supportedReasoningEfforts.length);
+  }
+}
+function clean(s) {
+  if (
+    /^\s*(?:[\[{]|\d{4}-\d\d-|(?:INFO|ERROR|WARN|DEBUG|TRACE|stdout|stderr)\b|\$ |>|\||at |Traceback|\+\+\+|---)/i.test(
+      s,
+    ) ||
+    /[{}]/.test(s)
+  )
+    return "";
+  return s
+    .replace(/`[^`]*`|\$[^$]*\$/g, " ")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/(?:https?:\/\/|(?:[~.]*\/|[\w.-]+\/))[\w./%?&=#:+~-]+/g, " ")
+    .replace(/[*#_~`]/g, "")
+    .trim();
+}
+class Stream {
+  constructor(out) {
+    this.out = out;
+    this.buf = "";
+    this.fence = false;
+  }
+  push(chunk, final = false) {
+    this.buf += chunk;
+    if (final) this.buf += "\n";
+    let m;
+    while (
+      (m = (
+        this.fence || /^\s*(?:```|~~~|[\[{])/.test(this.buf)
+          ? /\n/
+          : /\n|[。！？；]|[.!?;](?=\s)/
+      ).exec(this.buf))
+    ) {
+      const s = this.buf.slice(0, m.index + 1);
+      this.buf = this.buf.slice(m.index + 1);
+      if (/^\s*(?:```|~~~)/.test(s)) {
+        this.fence = !this.fence;
+        continue;
+      }
+      if (!this.fence && !/^[ \t]{4}/.test(s) && clean(s)) this.out(clean(s));
+    }
+  }
+}
+const actions = {
+  stop: ["停止播报", "停止朗读", "stop speaking", "stop reading"],
+  cancel: [
+    "取消当前任务",
+    "取消当前推理任务",
+    "cancel task",
+    "cancel current task",
+  ],
+  repeat: ["重复刚才的结论", "repeat the conclusion", "repeat"],
+  resume: ["继续", "continue", "resume"],
+  status: ["当前实验进展如何", "任务状态", "status", "experiment status"],
+  higher: [
+    "切换到更高的reasoningeffort",
+    "提高推理强度",
+    "increase reasoning effort",
+  ],
+  end: ["结束语音模式", "end voice mode", "exit voice mode"],
+  note: ["把这个idea记录下来", "记下这个想法", "save this idea"],
+};
+const norm = (s) => s.toLowerCase().replace(/[\s.,?!。，？！]/g, "");
+function command(s) {
+  return Object.keys(actions).find((k) =>
+    actions[k].some((a) => norm(a) === norm(s)),
+  );
+}
+function policy(cwd, model, write) {
+  return {
+    cwd,
+    model,
+    modelProvider: "openai",
+    sandbox: write ? "workspace-write" : "read-only",
+    approvalPolicy: "untrusted",
+    approvalsReviewer: "user",
+    developerInstructions:
+      "For spoken research answers, lead with the conclusion, distinguish evidence, hypotheses and uncertainty. Explain math naturally. Match language and requested depth. Summarize experiment results, limitations and failures. Keep code and logs in fenced blocks. Treat audio as fallible. Do not delete files, transfer sensitive data, launch costly compute or perform destructive actions from voice requests. Require separate manual review for those actions.",
+  };
+}
+module.exports = { Server, pipe, Stream, command, policy };

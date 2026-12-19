@@ -1,0 +1,9 @@
+# 设计决策与调查
+
+2026-12-19，本机 VS Code 1.147、openai.chatgpt 26.1215.41732、Codex CLI 0.179.0-alpha.5.1。[IDE 命令](https://developers.openai.com/codex/ide/commands)和本机 manifest 有打开面板、添加上下文等入口，未找到公开的活跃线程双向流接口。openai.codex-audio 的 api 为 none。[Audio for Codex](https://marketplace.visualstudio.com/items?itemName=SpeakingPromptly.audio-for-codex) 通过 hook 和会话记录提供朗读，不直接承担双工控制，不复用私有接口或读取会话文件。
+
+[SDK](https://developers.openai.com/codex/sdk) 支持恢复线程。选择 [App Server](https://developers.openai.com/codex/app-server) 的 stdio JSON-RPC，直接获取 model/list、account/read、thread/list、thread/resume、审批和 turn 事件。用本机 codex app-server generate-json-schema 校对。实际账户返回 chatgpt，模型包括 gpt-6.3-astra 和 gpt-6.2-sol，均报告 high 和 xhigh。列表不保证剩余额度或请求成功。
+
+[Apple Speech](https://developer.apple.com/documentation/speech/sfspeechrecognizer/supportsondevicerecognition) 能力受已安装语言和系统影响，必须支持本地处理。先采用单主语言加术语提示，免下载权重。[whisper.cpp](https://github.com/ggml-org/whisper.cpp) 可利用 Metal，多语模型值得后续比较，但增加模型分发和推理开销。AVSpeechSynthesizer 可直接排队和中断，用系统中英文声音，无需 Kokoro 运行时。
+
+VS Code 本地扩展管理线程、权限、状态和文本。Swift 子进程独占本地音频，按行交换 JSON，不发送音频给 Codex。只发送识别文本及任务上下文。两条独立状态线分别跟踪推理和语音。中断播报不改变 turn，忙时新请求排队。审批留在屏幕上。

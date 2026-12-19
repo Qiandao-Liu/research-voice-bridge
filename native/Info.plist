@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>local.research.voicebridge</string>
+<key>CFBundleName</key><string>Research Voice Bridge</string>
+<key>CFBundleExecutable</key><string>Voice</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>LSUIElement</key><true/>
+<key>NSMicrophoneUsageDescription</key><string>Capture voice requests for local transcription.</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>Transcribe Codex requests on this Mac.</string>
+</dict></plist>

@@ -1,0 +1,178 @@
+{
+  "name": "research-voice-bridge",
+  "displayName": "Research Voice Bridge",
+  "description": "Local hands-free research conversations with Codex",
+  "version": "0.1.0",
+  "publisher": "local-research",
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./extension.js",
+  "extensionKind": [
+    "ui"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "scripts": {
+    "test": "node --test test.js",
+    "build": "bash build.sh"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "researchVoice.start",
+        "title": "Voice Bridge: Start listening"
+      },
+      {
+        "command": "researchVoice.stop",
+        "title": "Voice Bridge: Stop voice mode"
+      },
+      {
+        "command": "researchVoice.hold",
+        "title": "Voice Bridge: Toggle push-to-talk"
+      },
+      {
+        "command": "researchVoice.ask",
+        "title": "Voice Bridge: Send text"
+      },
+      {
+        "command": "researchVoice.model",
+        "title": "Voice Bridge: Choose model and effort"
+      },
+      {
+        "command": "researchVoice.fresh",
+        "title": "Voice Bridge: New session"
+      },
+      {
+        "command": "researchVoice.resume",
+        "title": "Voice Bridge: Resume session"
+      },
+      {
+        "command": "researchVoice.show",
+        "title": "Voice Bridge: Show transcript"
+      },
+      {
+        "command": "researchVoice.cancel",
+        "title": "Voice Bridge: Interrupt current turn"
+      },
+      {
+        "command": "researchVoice.mute",
+        "title": "Voice Bridge: Stop speaking"
+      },
+      {
+        "command": "researchVoice.status",
+        "title": "Voice Bridge: Task status"
+      },
+      {
+        "command": "researchVoice.review",
+        "title": "Voice Bridge: Review pending approval"
+      },
+      {
+        "command": "researchVoice.notes",
+        "title": "Voice Bridge: Show research notes"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "researchVoice.hold",
+        "key": "cmd+alt+v",
+        "when": "isMac"
+      }
+    ],
+    "configuration": {
+      "title": "Research Voice Bridge",
+      "properties": {
+        "researchVoice.device": {
+          "type": "string",
+          "default": "AirPods",
+          "description": "Required substring in both default audio devices. Empty enables speaker-safe half duplex.",
+          "scope": "application"
+        },
+        "researchVoice.locale": {
+          "type": "string",
+          "default": "zh-CN",
+          "description": "Installed on-device speech locale",
+          "scope": "application"
+        },
+        "researchVoice.silence": {
+          "type": "number",
+          "default": 1.8,
+          "description": "Seconds without transcript changes before submit",
+          "scope": "application",
+          "minimum": 0.5,
+          "maximum": 15
+        },
+        "researchVoice.manual": {
+          "type": "boolean",
+          "default": false,
+          "description": "Toggle push-to-talk instead of continuous listening",
+          "scope": "application"
+        },
+        "researchVoice.rate": {
+          "type": "number",
+          "default": 0.5,
+          "description": "Speech rate",
+          "scope": "application",
+          "minimum": 0.1,
+          "maximum": 0.65
+        },
+        "researchVoice.volume": {
+          "type": "number",
+          "default": 1,
+          "description": "Volume",
+          "scope": "application",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "researchVoice.chineseVoice": {
+          "type": "string",
+          "default": "",
+          "description": "Chinese system voice identifier",
+          "scope": "application"
+        },
+        "researchVoice.englishVoice": {
+          "type": "string",
+          "default": "",
+          "description": "English system voice identifier",
+          "scope": "application"
+        },
+        "researchVoice.terms": {
+          "type": "string",
+          "default": "Codex,Python,PyTorch,gradient descent,reasoning effort",
+          "description": "Speech vocabulary, comma separated",
+          "scope": "application"
+        },
+        "researchVoice.brief": {
+          "type": "boolean",
+          "default": false,
+          "description": "Read only the first two sentences of each answer",
+          "scope": "application"
+        },
+        "researchVoice.codexPath": {
+          "type": "string",
+          "default": "",
+          "description": "Absolute path to official Codex CLI",
+          "scope": "application"
+        },
+        "researchVoice.workspaceWrite": {
+          "type": "boolean",
+          "default": false,
+          "description": "Allow sandboxed workspace writes for new connections. File edits can occur without prompts.",
+          "scope": "application"
+        }
+      }
+    }
+  }
+}

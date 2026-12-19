@@ -1,0 +1,516 @@
+const v = require("vscode"),
+  fs = require("node:fs"),
+  path = require("node:path");
+const { Server, pipe, command, Stream, policy } = require("./core");
+exports.activate = (ctx) => {
+  const win = v.window,
+    store = ctx.workspaceState,
+    cfg = (k) => v.workspace.getConfiguration("researchVoice").get(k);
+  const cwd = v.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  const log = win.createOutputChannel("Research Voice"),
+    bar = win.createStatusBarItem(v.StatusBarAlignment.Left, 10);
+  const print = (s) => log.appendLine(s);
+  let audio,
+    server,
+    connected,
+    thread,
+    models,
+    model,
+    effort,
+    turn,
+    route = "",
+    state = "",
+    speaking = false,
+    muted = false,
+    last = "",
+    answer = "",
+    stage = "",
+    count = 0,
+    started;
+  const queue = [],
+    streams = new Map(),
+    reviews = new Map();
+  function render() {
+    bar.text =
+      "$(mic) " +
+      (speaking ? "朗读中" : audio ? state : "Voice") +
+      (reviews.size ? " · 审批" : turn ? " · " + stage : "");
+    bar.tooltip = [route, state, model, effort, thread].join(" ");
+    bar.command =
+      "researchVoice." + (reviews.size ? "review" : audio ? "stop" : "start");
+    bar.show();
+  }
+  function say(text) {
+    audio?.send({ op: "say", text });
+  }
+  function mute() {
+    muted = true;
+    audio?.send({ op: "stop" });
+  }
+  function stop() {
+    const a = audio;
+    audio = null;
+    a?.kill();
+    speaking = false;
+    state = "";
+    render();
+  }
+  function fail(e) {
+    print(String(e));
+    say("操作失败，请查看记录");
+    win.showErrorMessage("Voice Bridge · " + e.message);
+  }
+  const run = (fn) => Promise.resolve().then(fn).catch(fail);
+  function binary() {
+    const explicit = cfg("codexPath");
+    if (explicit) return explicit;
+    const ext = v.extensions.getExtension("openai.chatgpt");
+    const bin = ext && path.join(ext.extensionPath, "bin/macos-aarch64/codex");
+    return bin && fs.existsSync(bin)
+      ? bin
+      : fs.existsSync("/opt/homebrew/bin/codex")
+        ? "/opt/homebrew/bin/codex"
+        : "codex";
+  }
+  const levels = (m) =>
+    m.supportedReasoningEfforts.map((x) => x.reasoningEffort);
+  async function connect() {
+    if (
+      !cwd ||
+      v.env.remoteName ||
+      process.platform !== "darwin" ||
+      process.arch !== "arm64" ||
+      !v.workspace.isTrusted
+    )
+      throw Error("请打开受信任的本机 Apple Silicon 工作区");
+    if (connected) return connected;
+    const s = (server = new Server(
+      binary(),
+      cwd,
+      (m) => {
+        if (server === s) event(m);
+      },
+      (e) => {
+        if (server !== s) return;
+        server = connected = thread = turn = null;
+        reviews.clear();
+        queue.length = 0;
+        stop();
+        fail(Error("Codex disconnected " + e));
+      },
+    ));
+    connected = s
+      .setup()
+      .then((ms) => {
+        models = ms;
+        const m =
+          ms.find((x) => x.model === store.get("model")) ||
+          ms.find((x) => x.isDefault) ||
+          ms[0];
+        if (!m) throw Error("No models available");
+        model = m.model;
+        effort = levels(m).includes(store.get("effort"))
+          ? store.get("effort")
+          : m.defaultReasoningEffort;
+        render();
+      })
+      .catch((e) => {
+        if (server === s) {
+          server = connected = null;
+          s.kill();
+        }
+        throw e;
+      });
+    return connected;
+  }
+  let opening;
+  async function open(id = store.get("thread")) {
+    await connect();
+    if (opening) return opening;
+    if (thread) return;
+    opening = (async () => {
+      const opts = policy(cwd, model, cfg("workspaceWrite"));
+      const r = await server.call(
+        id ? "thread/resume" : "thread/start",
+        id ? { ...opts, threadId: id } : opts,
+      );
+      if (
+        r.sandbox.type !==
+          (cfg("workspaceWrite") ? "workspaceWrite" : "readOnly") ||
+        r.approvalPolicy !== "untrusted" ||
+        r.approvalsReviewer !== "user" ||
+        r.modelProvider !== "openai" ||
+        fs.realpathSync(r.thread.cwd) !== fs.realpathSync(cwd) ||
+        fs.realpathSync(r.cwd) !== fs.realpathSync(cwd)
+      )
+        throw Error(
+          "Unexpected sandbox, provider, approval policy or workspace",
+        );
+      if (r.thread.turns.some((t) => t.status === "inProgress"))
+        throw Error("Thread is already running");
+      thread = r.thread.id;
+      store.update("thread", thread);
+      print("Thread " + thread);
+      for (const t of r.thread.turns)
+        for (const i of t.items) {
+          if (i.type === "userMessage")
+            print("You › " + i.content.map((x) => x.text || "").join(" "));
+          if (i.type === "agentMessage") {
+            last = i.text;
+            print("Codex › " + last);
+          }
+        }
+      render();
+    })();
+    try {
+      await opening;
+    } finally {
+      opening = null;
+    }
+  }
+  function speakText(text) {
+    new Stream(say).push(text, true);
+  }
+  function status() {
+    const s = reviews.size
+      ? "等待屏幕审批"
+      : turn
+        ? stage +
+          "，已运行" +
+          Math.floor((Date.now() - started) / 1000) +
+          "秒，排队" +
+          queue.length +
+          "条"
+        : "当前没有运行中的任务";
+    say(s);
+    print(s);
+  }
+  async function cancel() {
+    if (turn && turn !== "starting") {
+      queue.length = 0;
+      await server.call("turn/interrupt", { threadId: thread, turnId: turn });
+    } else status();
+  }
+  function higher() {
+    const list = levels(models.find((x) => x.model === model));
+    effort = list[Math.min(list.indexOf(effort) + 1, list.length - 1)];
+    store.update("effort", effort);
+    render();
+    say("下一轮推理强度 " + effort);
+  }
+  async function input(text, voice = false) {
+    if (voice) {
+      print("Voice › " + text);
+      switch (command(text)) {
+        case "stop":
+          return mute();
+        case "end":
+          return stop();
+        case "status":
+          return status();
+        case "cancel":
+          return cancel();
+        case "higher":
+          return higher();
+        case "repeat":
+          return speakText(answer || last);
+        case "resume":
+          muted = false;
+          return speakText(answer || last);
+        case "note": {
+          const notes = store.get("notes", []);
+          if (last) {
+            await store.update("notes", [
+              ...notes,
+              { thread, date: new Date().toISOString(), text: last },
+            ]);
+            say("已记录上一次回复");
+          } else say("暂无结论");
+          return;
+        }
+      }
+    }
+    await open();
+    queue.push(text);
+    if (turn) return say("已排队");
+    await pump();
+  }
+  async function pump() {
+    if (turn || !queue.length) return;
+    turn = "starting";
+    stage = "推理中";
+    started = Date.now();
+    answer = "";
+    muted = false;
+    count = 0;
+    streams.clear();
+    const text = queue.shift();
+    print("You › " + text);
+    print(model + " · " + effort);
+    say("开始处理");
+    render();
+    try {
+      const r = await server.call("turn/start", {
+        threadId: thread,
+        model,
+        effort,
+        input: [{ type: "text", text }],
+      });
+      if (turn === "starting") turn = r.turn.id;
+    } catch (e) {
+      turn = null;
+      queue.length = 0;
+      render();
+      throw e;
+    }
+  }
+  async function review() {
+    const m = reviews.values().next().value;
+    if (!m) return;
+    const p = m.params;
+    const choice = await win.showWarningMessage(
+      m.method,
+      { modal: true, detail: JSON.stringify(p, null, 2) },
+      "Approve once",
+      "Decline",
+    );
+    if (choice && reviews.delete(m.id)) {
+      server.send({
+        id: m.id,
+        result: { decision: choice === "Approve once" ? "accept" : "decline" },
+      });
+      render();
+    }
+  }
+  function event(m) {
+    const p = m.params || {},
+      i = p.item;
+    if (m.id != null) {
+      if (
+        p.threadId === thread &&
+        turn &&
+        [
+          "item/commandExecution/requestApproval",
+          "item/fileChange/requestApproval",
+        ].includes(m.method)
+      ) {
+        reviews.set(m.id, m);
+        print("Pending › " + m.method);
+        say("等待屏幕审批");
+        render();
+      } else
+        server.send({
+          id: m.id,
+          error: {
+            code: -32601,
+            message: "Unsupported request. No permission granted.",
+          },
+        });
+      return;
+    }
+    if (p.threadId !== thread || !turn) return;
+    if (m.method === "turn/started") turn = p.turn.id;
+    if (p.turnId && turn !== "starting" && p.turnId !== turn) return;
+    function stream(id) {
+      if (!streams.has(id))
+        streams.set(
+          id,
+          new Stream((s) => {
+            if (!muted && (!cfg("brief") || count++ < 2)) say(s);
+          }),
+        );
+      return streams.get(id);
+    }
+    switch (m.method) {
+      case "serverRequest/resolved":
+        reviews.delete(p.requestId);
+        break;
+      case "item/started":
+        if (
+          ["commandExecution", "fileChange", "mcpToolCall"].includes(i.type) &&
+          stage !== "执行工具"
+        ) {
+          stage = "执行工具";
+          if (!muted) say(stage);
+        }
+        break;
+      case "item/agentMessage/delta":
+        stream(p.itemId).push(p.delta);
+        break;
+      case "item/completed":
+        if (i.type === "agentMessage") {
+          const seen = streams.has(i.id);
+          stream(i.id).push(seen ? "" : i.text, true);
+          answer = i.text;
+          last = i.text;
+          print("Codex › " + last);
+        } else if (i.type === "commandExecution") {
+          stage = "分析结果";
+          print("Command › " + i.status + " " + i.command);
+        }
+        break;
+      case "error":
+        print(p.error.message);
+        stage = p.willRetry ? "网络或服务重试中" : "请求出错";
+        if (!muted) say(stage);
+        break;
+      case "turn/completed":
+        print(p.turn.status + " " + (p.turn.error?.message || ""));
+        if (!muted)
+          say(
+            p.turn.status === "completed"
+              ? "任务完成"
+              : p.turn.status === "interrupted"
+                ? "任务已中断"
+                : "任务失败",
+          );
+        turn = null;
+        reviews.clear();
+        if (p.turn.status === "completed") run(pump);
+        else queue.length = 0;
+        break;
+    }
+    render();
+  }
+  async function start() {
+    await open();
+    if (audio) return;
+    state = "授权或连接中";
+    const a = (audio = pipe(
+      ctx.asAbsolutePath("Voice.app/Contents/MacOS/Voice"),
+      [],
+      cwd,
+      (m) => {
+        if (audio !== a) return;
+        if (m.error) {
+          stop();
+          return fail(Error(m.error));
+        }
+        if (m.route) {
+          route = m.route;
+          print(route);
+        }
+        if (m.state) {
+          state = m.state;
+          print(state);
+        }
+        if (m.speaking) speaking = m.speaking === "yes";
+        if (m.barge) mute();
+        if (m.text) run(() => input(m.text, true));
+        render();
+      },
+      (e) => {
+        if (audio === a) {
+          stop();
+          fail(Error("Audio " + e));
+        }
+      },
+    ));
+    a.send({
+      op: "start",
+      ...Object.fromEntries(
+        [
+          "device",
+          "locale",
+          "silence",
+          "manual",
+          "rate",
+          "volume",
+          "chineseVoice",
+          "englishVoice",
+        ].map((k) => [k, cfg(k)]),
+      ),
+      terms: cfg("terms").split(","),
+    });
+    render();
+  }
+  async function change(fresh) {
+    await connect();
+    if (turn || opening) throw Error("请等待当前轮完成");
+    let id = null;
+    if (!fresh) {
+      const r = await server.call("thread/list", {
+        cwd,
+        limit: 100,
+        sourceKinds: ["vscode", "cli", "appServer"],
+      });
+      const item = await win.showQuickPick(
+        r.data
+          .filter((t) => t.cwd === cwd)
+          .map((t) => ({
+            label: t.name || t.preview || t.id,
+            description: t.id,
+          })),
+      );
+      if (!item) return;
+      id = item.description;
+    }
+    if (turn || opening) return;
+    stop();
+    thread = null;
+    last = answer = "";
+    await open(id);
+  }
+  const actions = {
+    start,
+    stop,
+    status,
+    cancel,
+    mute,
+    review,
+    show: () => log.show(),
+    fresh: () => change(true),
+    resume: () => change(false),
+    notes: async () =>
+      win.showTextDocument(
+        await v.workspace.openTextDocument({
+          language: "markdown",
+          content: store
+            .get("notes", [])
+            .map((n) => "## " + n.date + " · " + n.thread + "\n\n" + n.text)
+            .join("\n\n"),
+        }),
+      ),
+    hold: async () => {
+      if (!cfg("manual"))
+        throw Error("请先启用 researchVoice.manual 并重新启动语音");
+      await start();
+      audio.send({ op: "hold" });
+    },
+    ask: async () => {
+      const s = await win.showInputBox({
+        prompt: "Codex · " + (thread || "Research"),
+      });
+      if (s) await input(s);
+    },
+    model: async () => {
+      await connect();
+      const m = await win.showQuickPick(
+        models.map((m) => ({ label: m.displayName, description: m.model, m })),
+      );
+      if (!m) return;
+      const e = await win.showQuickPick(levels(m.m));
+      if (!e) return;
+      model = m.m.model;
+      effort = e;
+      await Promise.all([
+        store.update("model", model),
+        store.update("effort", e),
+      ]);
+      render();
+    },
+  };
+  for (const [key, fn] of Object.entries(actions))
+    ctx.subscriptions.push(
+      v.commands.registerCommand("researchVoice." + key, () => run(fn)),
+    );
+  ctx.subscriptions.push(log, bar, {
+    dispose() {
+      stop();
+      const s = server;
+      server = null;
+      s?.kill();
+    },
+  });
+  render();
+};
