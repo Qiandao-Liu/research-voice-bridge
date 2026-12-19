@@ -16,7 +16,7 @@ for file in CommandLine.arguments.dropFirst(2) {
     let samples = Array(
       UnsafeBufferPointer(start: pcm.floatChannelData![0], count: Int(pcm.frameLength)))
     let boundary = audio.append(
-      samples, speech: detector.speech(samples), silence: 1.2 - VoiceActivity.release)
+      samples, speech: detector.speech(samples), silence: 0.8 - VoiceActivity.release)
     if boundary == .end {
       let part = audio.take(final: true)
       let text = model.decode(part.samples, rate: rate)
@@ -26,7 +26,7 @@ for file in CommandLine.arguments.dropFirst(2) {
   }
   guard results.count == 2, results[0].lowercased().contains("test"), results[1].contains("实验")
   else {
-    print("Expected two complete turns, got", results)
+    print("Expected two local draft fragments, got", results)
     exit(1)
   }
 }

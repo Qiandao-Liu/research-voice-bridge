@@ -12,22 +12,25 @@ Experimental · Apple Silicon · macOS 14+ · [Quick start](#open-without-a-term
 
 ## Voice controls
 
-**Start once.** Click **Voice** or press **⌘⌥V** or **⌘⇧⌥V**. When you see `Listening · Hands-free`, speak normally. The status changes to `Hearing you · Auto-send`. Pause for about **1.2 seconds** to send. The microphone stays ready for the next question.
+**Start once.** Click **Voice** or press **⌘⌥V** or **⌘⇧⌥V**. Speak when you see `Listening · Hands-free`. Think for as long as you like. Pauses add text to a local draft and **never send it**. When you see `Draft ready`, say **“send draft”** on its own to submit all the parts together.
 
-With matching headphones you can speak over a reply to stop playback and ask a follow-up. If Codex is still working, the next question waits its turn. Say **“end voice mode”** or press the shortcut again to stop listening. With speakers and an empty device setting, listening resumes automatically after playback.
+**Interrupt naturally.** With matching headphones, speaking pauses the reply. Keep talking to add to your draft, or say **“resume reading”** to pick up where you left off. Sending a new question ends the old playback. Say **“end voice mode”** to stop and discard the draft. With speakers and an empty device setting, listening resumes after playback.
 
-> “Run a smoke test and compare the accuracy of both models.”
+> “Compare the two models on the validation set.”
 >
-> “Why might our test accuracy be unusually high?”
+> *Pause to think.* “Also check for overlap with the training set. Keep the files unchanged.”
 >
-> “Check for sample IDs that appear in both the training and test sets. Tell me how many you find. Don’t change any files.”
+> *Pause briefly.* “Send draft.”
 
-Mandarin voice commands are listed in the [Chinese guide](README.zh-CN.md). Say each control phrase **on its own**. Other speech goes to Codex, as do all typed prompts.
+Say each command **on its own**, separated from dictation by a short pause. A command embedded in a longer sentence stays in the draft. Typed prompts bypass the draft. See the [Mandarin commands](README.zh-CN.md).
 
 | English | Effect |
 | --- | --- |
-| stop speaking | Silence this turn while the task continues. Also available as `Stop speaking`. |
-| continue | Unmute and replay the latest complete message from the beginning. |
+| send draft | Send the whole draft once. An empty draft does nothing. |
+| discard draft | Clear unsent speech. |
+| pause reading | Pause playback and keep listening. Codex keeps working. |
+| resume reading | Continue from the paused position. Keep the draft. |
+| stop speaking | Silence the rest of this turn and drop the playback position. Also available as `Stop speaking`. |
 | repeat the conclusion | Replay the latest complete message. |
 | experiment status | Report pending approval or the current stage, elapsed time and queue length. Also available as `Task status`. |
 | cancel task | Request interruption of the running turn and clear the queue. External jobs may continue. |
@@ -44,12 +47,12 @@ Gestures are off by default. **Use tilts only to avoid sharing media controls wi
 | Press once on either stem during speech | Pause or resume playback at the same position. **Listening stays on** in continuous mode. |
 | Press twice (next track) | Stop reading this turn. Codex keeps working. |
 | Press three times (previous track) | Replay the most recent complete reply. |
-| Tilt your head left, then return upright | Replay the most recent complete reply. |
-| Tilt your head right, then return upright | Hear task status. |
+| Tilt left and return upright | Pause or resume at the same position. |
+| Tilt right and return upright **twice** | Send the draft. Start after `Draft ready`. Complete both gestures within five seconds, resting upright for about 1.5 seconds between them. |
 
 For a tilt, start upright, lean one ear toward your shoulder about 25°, hold briefly and return upright. This requires compatible headphones and Motion permission. Walking can trigger unintended gestures.
 
-Gestures control playback and report status. They cannot submit prompts, approve actions or cancel tasks.
+The first right tilt displays `Tilt again to send`. A single tilt, a media key or a tilt while speech is still being transcribed cannot send the draft. Only tilt-enabled modes support gesture sending. No gesture approves actions or cancels tasks.
 
 ## Capabilities and limits
 
@@ -57,11 +60,11 @@ Gestures control playback and report status. They cannot submit prompts, approve
 | --- | --- |
 | Discuss ideas, code and results in Mandarin or English | Local SenseVoice Small INT8 accepts both languages in one sentence. Check technical terms, names and formulas in the transcript. The interface and spoken notifications use English. |
 | Ask Codex to inspect files or run a small test | The workspace is read-only by default. Some actions require approval on screen. Voice cannot grant permission. |
-| Ask a new question while Codex works | Speaking while wearing your configured headphones can interrupt playback. The new question waits behind the active turn. Failure or interruption clears the queue. |
+| Ask a new question while Codex works | Only confirmed questions join the queue. Failure or interruption clears the queue. A draft stays local until you confirm it. |
 | Check progress while away from the keyboard | Stay within audio range of your Mac and keep VS Code open. Status covers the Codex turn only. External jobs may continue independently. |
 | Switch between voice and text in the same conversation | The bridge works in a trusted local folder. It uses the first folder in a multi-root workspace. Remote and virtual workspaces, live sidebar sync and automatic editor selection sharing are unsupported. |
 
-**Privacy.** Listening is off by default. Use voice mode in a private space. Nearby speech can become a request. The Mac processes speech locally without saving audio files. Prompts and task context go to Codex under your account settings.
+**Privacy.** Listening is off by default. Nearby voices may add to your draft or trigger a command. Keep the microphone in a private space. Audio stays local. Unsent speech stays in memory and is cleared when you stop voice mode. Submitted prompts and task context go to Codex.
 
 ## Open without a terminal
 
@@ -100,7 +103,7 @@ The build compiles and ad hoc signs the Swift helper, runs the offline tests and
 
 1. **Check the connection with text.** Open a trusted local research folder in VS Code. Press **⇧⌘P** and search for `Voice Bridge:` before each command below. Run `Choose model and effort`, select a model and reasoning level, then use `Send text` to ask “What is data leakage?” Open `Show transcript` to see the requested model, effort and reply. This works without microphone access.
 2. **Choose a language and device.** In VS Code **User Settings**, search for `researchVoice`. Keep `mixed` for bilingual speech. With Apple Speech, set `researchVoice.locale` to `en-US` for English or `zh-CN` for Mandarin. In **System Settings → Sound**, select AirPods for both input and output. For other headphones, set `researchVoice.device` to a shared part of both device names. Clear it to try the built-in microphone and speakers.
-3. **Start talking.** Click `Voice` in the status bar or run `Start listening`. Grant microphone access and, for Apple Speech only, speech recognition access. Wait for `Listening · Hands-free`, speak and pause for about 1.2 seconds. Codex receives the transcription and the bridge reads the reply aloud. Ask a follow-up without pressing a key.
+3. **Start talking.** Click `Voice` or run `Start listening`. Grant microphone access and, for Apple Speech only, speech recognition access. Speak, wait for `Draft ready`, then say “send draft” on its own. Codex replies aloud. The microphone stays ready for follow-ups with matching headphones.
 4. **Finish.** Say “end voice mode” or run `Stop voice mode`. This closes the microphone and stops playback. **Active and queued requests can still run.** To interrupt an active task, use `Interrupt current turn` and check the transcript.
 
 ### Models and conversation history
@@ -120,8 +123,8 @@ Search for `researchVoice` in **User Settings**. Stop and restart voice mode aft
 | `researchVoice.terms` | Codex, Python, PyTorch, gradient descent, reasoning effort | Apple only. Add technical terms separated by commas. |
 | `researchVoice.device` | `AirPods` | Both default device names must contain this text. An empty value pauses listening during playback, disabling spoken interruption. |
 | `researchVoice.airPodsControls` | `off` | Choose `presses`, `tilts`, `both` or `off`. |
-| `researchVoice.gestureActions` | See AirPods table | In User Settings JSON map `next`, `previous`, `tiltLeft` or `tiltRight` to `mute`, `repeat`, `status` or `none`. Single press is fixed. |
-| `researchVoice.silence` | `1.2` s | Pause before auto-send (0.5–15 seconds). Mixed mode uses local Silero speech detection. Apple Speech waits for the transcript to stabilize. Increase for thinking pauses and restart voice mode. |
+| `researchVoice.gestureActions` | See AirPods table | Map `next`, `previous`, `tiltLeft` or `tiltRight` to `togglePlayback`, `mute`, `repeat`, `status` or `none`. Only tilts accept `confirmSend` (two matching gestures). Single press is fixed. |
+| `researchVoice.silence` | `0.8` s | Pause to separate local draft fragments and commands (0.5–15 seconds). It never triggers submission. Restart voice mode after changing. |
 | `researchVoice.manual` | `false` | Optional push-to-talk. Enable it to use **⌘⌥V** or `Toggle push-to-talk` once to record and again to send. Changing this setting stops the current recording. |
 | `researchVoice.rate` / `researchVoice.volume` | `0.5` / `1` | Adjust speech rate (0.1–0.65) and volume (0–1). |
 | `researchVoice.brief` | `false` | Read only the first two spoken segments of each turn. The transcript keeps the full reply. |
@@ -150,7 +153,8 @@ Search for `researchVoice` in **User Settings**. Stop and restart voice mode aft
 | No models or connection failure | Verify ChatGPT sign-in and the CLI path. Check the transcript before retrying a failed request. Restart voice mode if the service exits. |
 | `Waiting for AirPods` | Reconnect in macOS and reselect both input and output. The bridge retries when they match. Bluetooth audio quality can drop while the mic is active. Switching devices may briefly route sound to speakers. |
 | `On-device recognition unavailable` or no microphone | Check the installed language and **Privacy & Security → Microphone / Speech Recognition** for VS Code or Research Voice Bridge. Restart VS Code after granting access. Try text while diagnosing. |
-| `Push-to-talk ready` or `Recording · ⌘⌥V to send` | Turn off `researchVoice.manual` in User Settings, then click **Voice**. Both shortcuts now toggle continuous listening. |
+| `Draft ready` but no reply | Say “send draft” as a separate phrase, or use two right tilts in tilt mode. Say “discard draft” to start over. |
+| `Push-to-talk ready` or `Recording · ⌘⌥V to send` | Turn off `researchVoice.manual` and click **Voice** to use spoken confirmation. |
 | Cannot resume a session | Check the folder, close any other client using that thread, or start a new session. |
 | Presses control another player | The bridge only requests media keys during speech or paused speech and yields when Music is open. macOS can still launch Music on a physical press. Use tilts or voice instead. |
 | Tilts do nothing | Check Motion permission and open `Show transcript` for AirPods messages. |
@@ -159,7 +163,7 @@ Search for `researchVoice` in **User Settings**. Stop and restart voice mode aft
 
 The Swift helper handles speech. Rebuild the Finder launcher with `bash src/launcher/build.sh`. The extension talks to Codex App Server over stdio JSON-RPC. See the [architecture notes](docs/ARCHITECTURE.md) and [manual checklist](docs/CHECKLIST.md).
 
-- `npm test` runs offline checks including ten simulated turns. After packaging, `bash tests/conversation/run.sh` tests automatic submission using synthetic English and Mandarin speech with background noise. It requires ffmpeg and macOS speech voices. Physical gestures, media routing, reconnection, permissions, sleep and long sessions still need manual testing.
+- `npm test` runs offline checks including ten simulated turns. After packaging, `bash tests/conversation/run.sh` tests local draft segmentation using synthetic English and Mandarin speech with background noise. It requires ffmpeg and macOS speech voices. Physical gestures, media routing, reconnection, permissions, sleep and long sessions still need manual testing.
 - `node tests/smoke.js` optionally uses the local Codex CLI and **one real subscription request** in a temporary folder to check text and session recovery. It does not use the microphone.
 - Issues and pull requests are welcome. Include macOS and VS Code versions, reproduction steps, test results and redacted logs. Remove credentials, private transcripts and project data.
 

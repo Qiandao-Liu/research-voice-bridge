@@ -67,6 +67,25 @@ exports.activate = (ctx) => {
     stage = "",
     count = 0,
     started;
+  const draft = [];
+  let armedTilt, tiltTimer, tiltDeadline;
+  function disarm() {
+    clearTimeout(tiltTimer);
+    armedTilt = undefined;
+  }
+  function clearDraft() {
+    disarm();
+    draft.length = 0;
+    render();
+  }
+  function sendDraft() {
+    if (!draft.length) return;
+    const text = draft.join(" ");
+    clearDraft();
+    // Drop the old playback queue only once the follow-up is confirmed.
+    mute();
+    return input(text);
+  }
   const queue = [],
     streams = new Map(),
     reviews = new Map();
@@ -80,6 +99,11 @@ exports.activate = (ctx) => {
           : audio
             ? state
             : "Voice") +
+      (armedTilt
+        ? " · Tilt again to send"
+        : draft.length
+          ? " · Draft ready"
+          : "") +
       (reviews.size ? " · Approval required" : turn ? " · " + stage : "");
     bar.tooltip = [route, state, model, effort, thread].join(" ");
     bar.command =
@@ -99,7 +123,7 @@ exports.activate = (ctx) => {
     a?.kill();
     speaking = paused = false;
     state = "";
-    render();
+    clearDraft();
   }
   function fail(e) {
     print(String(e));
@@ -242,8 +266,22 @@ exports.activate = (ctx) => {
   }
   async function input(text, voice = false) {
     if (voice) {
-      print("Voice › " + text);
-      switch (command(text)) {
+      text = text.trim();
+      if (!text) return;
+      disarm();
+      const action = command(text);
+      if (action) {
+        print("Voice command › " + action);
+        render();
+      }
+      switch (action) {
+        case "send":
+          return sendDraft();
+        case "discard":
+          return clearDraft();
+        case "pause":
+        case "resume":
+          return audio?.send({ op: action });
         case "stop":
           return mute();
         case "end":
@@ -255,9 +293,8 @@ exports.activate = (ctx) => {
         case "higher":
           return higher();
         case "repeat":
-          return speakText(answer || last);
-        case "resume":
-          muted = false;
+          if (!answer && !last) return;
+          audio?.send({ op: "stop" });
           return speakText(answer || last);
         case "note": {
           const notes = store.get("notes", []);
@@ -271,6 +308,11 @@ exports.activate = (ctx) => {
           return;
         }
       }
+      // Silence only produces a local fragment. Manual release is an explicit send.
+      draft.push(text);
+      if (cfg("manual")) return sendDraft();
+      render();
+      return;
     }
     await open();
     queue.push(text);
@@ -439,11 +481,14 @@ exports.activate = (ctx) => {
     const option = await win.showQuickPick(
       [
         {
-          label: "Head tilts only (recommended, leaves media keys free)",
+          label: "Head tilts only (two right tilts send a draft)",
           mode: "tilts",
         },
         { label: "Presses only", mode: "presses" },
-        { label: "Presses and head tilts", mode: "both" },
+        {
+          label: "Presses and head tilts (two right tilts send a draft)",
+          mode: "both",
+        },
         { label: "Off", mode: "off" },
       ],
       {
@@ -456,13 +501,32 @@ exports.activate = (ctx) => {
       .getConfiguration("researchVoice")
       .update("airPodsControls", option.mode, v.ConfigurationTarget.Global);
   }
-  function gesture(event) {
+  function gesture(event, busy = false) {
     const action = gestureAction(
       cfg("airPodsControls"),
       event,
       cfg("gestureActions"),
     );
+    if (action === "confirmSend") {
+      if (busy || !draft.length || cfg("manual")) {
+        disarm();
+        return;
+      }
+      if (armedTilt === event && Date.now() <= tiltDeadline)
+        return sendDraft()?.catch(fail);
+      disarm();
+      armedTilt = event;
+      tiltDeadline = Date.now() + 5000;
+      tiltTimer = setTimeout(() => {
+        disarm();
+        render();
+      }, 5000);
+      return;
+    }
+    disarm();
     if (!action) return;
+    if (action === "togglePlayback")
+      return audio.send({ op: "togglePlayback" });
     print("AirPods › " + event + " → " + action);
     if (action === "mute") return mute();
     if (action === "repeat" && !last) return;
@@ -487,6 +551,7 @@ exports.activate = (ctx) => {
           return fail(Error(m.error));
         }
         if (m.route) {
+          disarm();
           route = m.route;
           print(route);
         }
@@ -500,8 +565,8 @@ exports.activate = (ctx) => {
         }
         if (m.controls) print("AirPods › " + m.controls);
         if (m.gesture) gesture(m.gesture);
-        if (m.barge) mute();
-        if (m.text) run(() => input(m.text, true));
+        if (m.busyGesture) gesture(m.busyGesture, true);
+        if (m.text) input(m.text, true).catch(fail);
         render();
       },
       (e) => {
@@ -593,7 +658,10 @@ exports.activate = (ctx) => {
       const s = await win.showInputBox({
         prompt: "Codex · " + (thread || "Research"),
       });
-      if (s) await input(s);
+      if (s) {
+        if (paused) mute();
+        await input(s);
+      }
     },
     model: async () => {
       await connect();
@@ -623,6 +691,13 @@ exports.activate = (ctx) => {
         win.showInformationMessage(
           "Voice mode changed. Start listening again to use the new mode.",
         );
+      }
+      if (
+        change.affectsConfiguration("researchVoice.gestureActions") ||
+        change.affectsConfiguration("researchVoice.airPodsControls")
+      ) {
+        disarm();
+        render();
       }
       if (change.affectsConfiguration("researchVoice.airPodsControls")) {
         audio?.send({ op: "controls", mode: cfg("airPodsControls") });

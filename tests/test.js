@@ -14,6 +14,10 @@ test("sentence before completion, split fences, logs, JSON, paths", () => {
   assert.deepEqual(out, ["模型有效。", "Next test.", "结束"]);
 });
 test("commands require entire utterance", () => {
+  assert.equal(core.command("确认发送。"), "send");
+  assert.equal(core.command("Send draft!"), "send");
+  assert.equal(core.command("Please send draft"), undefined);
+  assert.equal(core.command("等我说确认发送"), undefined);
   assert.equal(core.command("停止播报。"), "stop");
   assert.equal(core.command("Cancel task!"), "cancel");
   assert.equal(core.command("Please explain cancel task"), undefined);
@@ -27,16 +31,17 @@ test("least privilege", () => {
     assert.equal(p.approvalsReviewer, "user");
   }
 });
-test("headphone actions are opt-in, mode-specific and local only", () => {
+test("headphone actions are opt-in, mode-specific and restricted by input source", () => {
   const action = core.gestureAction;
   assert.equal(action("off", "next"), undefined);
   assert.equal(action("presses", "tiltLeft"), undefined);
   assert.equal(action("tilts", "previous"), undefined);
   assert.equal(action("presses", "next"), "mute");
   assert.equal(action("presses", "previous"), "repeat");
-  assert.equal(action("tilts", "tiltLeft"), "repeat");
-  assert.equal(action("tilts", "tiltRight"), "status");
+  assert.equal(action("tilts", "tiltLeft"), "togglePlayback");
+  assert.equal(action("tilts", "tiltRight"), "confirmSend");
   assert.equal(action("both", "tiltLeft", { tiltLeft: "mute" }), "mute");
+  assert.equal(action("both", "next", { next: "confirmSend" }), undefined);
   assert.equal(action("both", "next", { next: "none" }), undefined);
   assert.equal(action("both", "next", { next: "cancel" }), undefined);
   assert.equal(action("both", "approve", { approve: "status" }), undefined);
@@ -182,6 +187,18 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
   for (let n = 0; n < 10; n++) {
     hear({ text: "讨论 hypothesis " + n });
     await tick();
+    assert.equal(calls.filter((x) => x.method === "turn/start").length, n);
+    assert.match(bar.text, /Draft ready/);
+    hear({ text: "after a long pause" });
+    await tick();
+    assert.equal(calls.filter((x) => x.method === "turn/start").length, n);
+    hear({ text: n % 2 ? "确认发送。" : "Send draft." });
+    await tick();
+    assert.equal(
+      calls.at(-1).p.input[0].text,
+      "讨论 hypothesis " + n + " after a long pause",
+    );
+    assert.doesNotMatch(bar.text, /Draft ready/);
     event("item/agentMessage/delta", { itemId: "i", delta: "有证据。" });
     assert.equal(spoken.at(-1).text, "有证据。");
     event("item/completed", {
@@ -207,30 +224,60 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
   const requestCount = calls.length;
   hear({ gesture: "previous" });
   assert.equal(spoken.at(-1).text, "有证据。");
-  hear({ gesture: "tiltRight" });
+  hear({ gesture: "tiltLeft" });
+  assert.equal(spoken.at(-1).op, "togglePlayback");
+  hear({ text: "暂停朗读" });
+  await tick();
+  assert.equal(spoken.at(-1).op, "pause");
+  hear({ speaking: "paused" });
+  hear({ text: "这段只是插话" });
+  await tick();
+  hear({ text: "继续朗读" });
+  await tick();
+  assert.equal(spoken.at(-1).op, "resume");
+  assert.match(bar.text, /Draft ready/);
+  hear({ text: "清空草稿" });
+  await tick();
+  hear({ text: "send draft" });
+  await tick();
+  assert.doesNotMatch(bar.text, /Draft ready/);
+  hear({ text: "experiment status" });
+  await tick();
   assert.equal(spoken.at(-1).text, "No task is running.");
   assert.equal(calls.length, requestCount);
   hear({ text: "increase reasoning effort" });
   await tick();
   hear({ text: "test" });
   await tick();
+  hear({ gesture: "tiltRight" });
+  assert.match(bar.text, /Tilt again/);
+  hear({ busyGesture: "tiltRight" });
+  assert.doesNotMatch(bar.text, /Tilt again/);
+  hear({ gesture: "tiltRight" });
+  await tick();
+  assert.equal(calls.length, requestCount);
+  hear({ gesture: "tiltRight" });
+  await tick();
+  assert.equal(calls.at(-1).p.input[0].text, "test");
   assert.equal(calls.at(-1).p.effort, "xhigh");
   hear({ gesture: "next" });
   assert.deepEqual(spoken.at(-1), { op: "stop" });
   event("item/agentMessage/delta", { itemId: "quiet", delta: "静音。" });
   assert.deepEqual(spoken.at(-1), { op: "stop" });
-  hear({ barge: "yes" });
   hear({ text: "停止播报" });
   await tick();
   assert.equal(spoken.at(-1).op, "stop");
   assert(!calls.some((x) => x.method === "turn/interrupt"));
   event("item/commandExecution/requestApproval", {}, 42);
-  hear({ gesture: "tiltRight" });
+  hear({ text: "experiment status" });
+  await tick();
   assert.equal(spoken.at(-1).text, "Waiting for approval in VS Code.");
   assert.equal(responses.length, 0);
   await commands.review();
   assert.equal(responses[0].result.decision, "decline");
   hear({ text: "next" });
+  await tick();
+  hear({ text: "确认发送" });
   await tick();
   assert.equal(calls.at(-1).p.input[0].text, "test");
   done();
@@ -240,6 +287,8 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
   await tick();
   assert.equal(calls.at(-1).method, "turn/interrupt");
   done();
+  hear({ text: "draft to forget" });
+  await tick();
   await commands.toggle();
   const end = spoken.length;
   hear({ gesture: "previous" });
@@ -264,6 +313,10 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
   await commands.start();
   assert.equal(spoken.at(-1).modelDirectory, undefined);
   assert.equal(spoken.at(-1).manual, false);
+  const reopened = calls.length;
+  hear({ text: "send draft" });
+  await tick();
+  assert.equal(calls.length, reopened);
   const activeIndex = spoken.length;
   await commands.hold();
   assert.equal(spoken.length, activeIndex);
@@ -323,6 +376,9 @@ test("both READMEs cover the extension settings, commands and voice controls", (
       actions,
       new Set([
         "stop",
+        "send",
+        "pause",
+        "discard",
         "resume",
         "repeat",
         "status",

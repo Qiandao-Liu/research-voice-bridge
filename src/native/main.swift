@@ -43,7 +43,8 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
   var route = "", partial = "", lastStatus = ""
   var changed = Date(), began = Date(), retry = Date()
   var accumulated = ""
-  var silence = 1.2
+  var silence = 0.8
+  var pendingTranscripts = 0
   func status(_ s: String) {
     if lastStatus != s {
       lastStatus = s
@@ -53,7 +54,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
   func start(_ m: Message) {
     cfg = m
     synth.delegate = self
-    silence = m["silence"] as? Double ?? 1.2
+    silence = m["silence"] as? Double ?? 0.8
     manual = m["manual"] as? Bool ?? false
     if let directory = m["modelDirectory"] as? String {
       status("Loading SenseVoice…")
@@ -86,6 +87,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
   }
   func reset() {
     generation += 1
+    pendingTranscripts = 0
     buffer = SpeechBuffer()
     pieces = ""
     activity = nil
@@ -112,13 +114,18 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     let part = buffer.take(final: final)
     let token = generation
     if !final { activity?.reset() }
-    if final && !manual { status("Listening · Hands-free") }
+    if final {
+      pendingTranscripts += 1
+      if !manual { status("Transcribing draft…") }
+    }
     decoding.async {
       let text = part.detected ? mixed.decode(part.samples, rate: part.rate) : ""
       DispatchQueue.main.async {
         guard token == self.generation else { return }
         if !text.isEmpty { self.pieces += (self.pieces.isEmpty ? "" : " ") + text }
         if final {
+          self.pendingTranscripts -= 1
+          if !self.manual && !self.drafting { self.status("Listening · Hands-free") }
           let result = self.pieces
           self.pieces = ""
           if !result.isEmpty { emit("text", result) }
@@ -169,8 +176,8 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     if let activity {
       let active = activity.speech(chunk)
       if active && !buffer.detected && !buffer.continuing {
-        status("Hearing you · Auto-send")
-        if speaking { emit("barge", "yes") }
+        status("Hearing you · Drafting")
+        setPaused(true)
       }
       boundary = buffer.append(chunk, speech: active, silence: silence - VoiceActivity.release)
     } else {
@@ -211,8 +218,8 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
         if let res = result {
           let text = res.bestTranscription.formattedString
           if text != self.partial {
-            if self.partial.isEmpty && self.speaking { emit("barge", "yes") }
-            if !self.manual && !text.isEmpty { self.status("Hearing you · Auto-send") }
+            if self.partial.isEmpty && !text.isEmpty { self.setPaused(true) }
+            if !self.manual && !text.isEmpty { self.status("Hearing you · Drafting") }
             self.partial = text
             self.changed = Date()
           }
@@ -249,18 +256,34 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     guard controls != nil, input + " → " + output == route, !held else { return }
     switch event {
     case "toggle", "play", "pause":
-      guard speaking else { return }
-      let pause = event == "toggle" ? !paused : event == "pause"
-      guard pause != paused else { return }
-      let changed = pause ? synth.pauseSpeaking(at: .immediate) : synth.continueSpeaking()
-      if changed {
-        paused = pause
-        controls?.playback(!paused)
-        emit("speaking", paused ? "paused" : "yes")
-      }
+      setPaused(event == "toggle" ? !paused : event == "pause")
     default:
-      emit("gesture", event)
+      emit(drafting ? "busyGesture" : "gesture", event)
     }
+  }
+  var drafting: Bool {
+    pendingTranscripts > 0 || buffer.detected || buffer.continuing
+      || !partial.isEmpty || !accumulated.isEmpty
+  }
+  func setPaused(_ pause: Bool) {
+    guard pause != paused else { return }
+    if pause {
+      guard speaking, synth.pauseSpeaking(at: .immediate) else { return }
+      paused = true
+      controls?.playback(false)
+      emit("speaking", "paused")
+      return
+    }
+    guard !drafting else { return }
+    if speaking {
+      guard synth.continueSpeaking() else { return }
+      controls?.playback(true)
+      emit("speaking", "yes")
+    }
+    paused = false
+    let waiting = deferredSpeech
+    deferredSpeech.removeAll()
+    for message in waiting { command(message) }
   }
   func detachControls() {
     controls?.detach()
@@ -324,8 +347,10 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
       rotate()
     }
   }
+  var deferredSpeech: [Message] = []
   var pending = Set<ObjectIdentifier>()
   func stop() {
+    deferredSpeech.removeAll()
     pending.removeAll()
     synth.stopSpeaking(at: .immediate)
     endPlayback()
@@ -339,6 +364,10 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
   func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance)
   {
     guard pending.remove(ObjectIdentifier(utterance)) != nil else { return }
+    if pending.isEmpty && paused && !deferredSpeech.isEmpty {
+      speaking = false
+      return
+    }
     if pending.isEmpty {
       retry = Date().addingTimeInterval(0.45)
       endPlayback()
@@ -348,6 +377,9 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     switch m["op"] as? String {
     case "start": start(m)
     case "stop": stop()
+    case "pause": setPaused(true)
+    case "resume": setPaused(false)
+    case "togglePlayback": setPaused(!paused)
     case "controls":
       detachControls()
       cfg["airPodsControls"] = m["mode"]
@@ -378,9 +410,13 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
         return
       }
       if held { return }
-      if !manual
-        && (buffer.detected || buffer.continuing || !partial.isEmpty || !accumulated.isEmpty)
-      {
+      // Preserve streamed sentences that arrive while the user has the floor.
+      if paused || (!manual && drafting) {
+        deferredSpeech.append(m)
+        if !paused {
+          paused = true
+          emit("speaking", "paused")
+        }
         return
       }
       if match.isEmpty {

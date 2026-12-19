@@ -6,7 +6,7 @@
     "type": "git",
     "url": "https://github.com/Qiandao-Liu/research-voice-bridge.git"
   },
-  "version": "0.5.0",
+  "version": "0.6.0",
   "icon": "assets/icon/voice.png",
   "publisher": "local-research",
   "engines": {
@@ -141,8 +141,8 @@
         },
         "researchVoice.silence": {
           "type": "number",
-          "default": 1.2,
-          "description": "Pause in seconds before hands-free submission. Restart voice mode after changing.",
+          "default": 0.8,
+          "description": "Pause in seconds to transcribe a draft segment or recognize a command locally. Silence never sends a message. Restart voice mode after changing.",
           "scope": "application",
           "minimum": 0.5,
           "maximum": 15
@@ -221,7 +221,7 @@
           ],
           "default": "off",
           "scope": "application",
-          "description": "Optional media buttons and head tilts during voice mode. Requires matched input and output devices. Media buttons can also come from keyboards. Tilts require Motion access."
+          "description": "Optional controls on matching headphones. Tilts need Motion access. Two right tilts send the current draft by default. Presses may also come from keyboards."
         },
         "researchVoice.gestureActions": {
           "type": "object",
@@ -229,8 +229,8 @@
           "default": {
             "next": "mute",
             "previous": "repeat",
-            "tiltLeft": "repeat",
-            "tiltRight": "status"
+            "tiltLeft": "togglePlayback",
+            "tiltRight": "confirmSend"
           },
           "additionalProperties": false,
           "properties": {
@@ -240,6 +240,7 @@
                 "mute",
                 "repeat",
                 "status",
+                "togglePlayback",
                 "none"
               ]
             },
@@ -249,6 +250,7 @@
                 "mute",
                 "repeat",
                 "status",
+                "togglePlayback",
                 "none"
               ]
             },
@@ -258,6 +260,8 @@
                 "mute",
                 "repeat",
                 "status",
+                "togglePlayback",
+                "confirmSend",
                 "none"
               ]
             },
@@ -267,11 +271,13 @@
                 "mute",
                 "repeat",
                 "status",
+                "togglePlayback",
+                "confirmSend",
                 "none"
               ]
             }
           },
-          "description": "Map next/previous media commands and head tilts to local actions. Play/pause always controls speech playback."
+          "description": "Map playback and status actions. Only two matching head tilts within five seconds can confirm a draft. Media keys cannot send."
         },
         "researchVoice.recognizer": {
           "type": "string",

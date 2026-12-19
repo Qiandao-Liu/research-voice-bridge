@@ -137,7 +137,17 @@ const actions = {
     "cancel current task",
   ],
   repeat: ["重复刚才的结论", "repeat the conclusion", "repeat"],
-  resume: ["继续", "continue", "resume"],
+  send: ["确认发送", "send draft"],
+  discard: ["清空草稿", "discard draft"],
+  pause: ["暂停朗读", "暂停播报", "pause reading", "pause speech"],
+  resume: [
+    "继续朗读",
+    "继续播报",
+    "继续",
+    "continue",
+    "resume",
+    "resume reading",
+  ],
   status: ["当前实验进展如何", "任务状态", "status", "experiment status"],
   higher: [
     "切换到更高的reasoningeffort",
@@ -170,12 +180,14 @@ const gestureDefaults =
     "researchVoice.gestureActions"
   ].default;
 
-// Input events never pass through the prompt or approval paths.
+// A media command can also come from a keyboard. Only motion can confirm a draft.
 function gestureAction(mode, event, overrides) {
   if (!Object.hasOwn(gestureDefaults, event)) return;
   const group = event.startsWith("tilt") ? "tilts" : "presses";
   if (mode !== group && mode !== "both") return;
   const action = overrides?.[event] ?? gestureDefaults[event];
-  if (["mute", "repeat", "status"].includes(action)) return action;
+  if (group === "tilts" && action === "confirmSend") return action;
+  if (["mute", "repeat", "status", "togglePlayback"].includes(action))
+    return action;
 }
 module.exports = { Server, pipe, Stream, command, policy, gestureAction };

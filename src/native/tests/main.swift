@@ -42,7 +42,7 @@ for rate in [16000, 24000, 44100, 48000] {
   var audio = SpeechBuffer(rate: rate)
   let noise = [Float](repeating: 0.04, count: rate / 20)
   let sound = [Float](repeating: 0.008, count: rate / 20)
-  var turns = 0
+  var fragments = 0
   func feed(_ speaking: Bool, _ frames: Int) {
     for _ in 0..<frames {
       switch audio.append(speaking ? sound : noise, speech: speaking, silence: 1.2) {
@@ -51,27 +51,27 @@ for rate in [16000, 24000, 44100, 48000] {
       case .end:
         let part = audio.take(final: true)
         precondition(part.detected || part.continuing)
-        turns += 1
+        fragments += 1
       }
     }
   }
   feed(false, 600)
-  precondition(turns == 0 && audio.samples.count <= rate / 2)
+  precondition(fragments == 0 && audio.samples.count <= rate / 2)
   for expected in 1...10 {
     feed(true, 20)
     feed(false, 16)
     feed(true, 10)
     feed(false, 23)
-    precondition(turns == expected - 1)
+    precondition(fragments == expected - 1)
     feed(false, 1)
-    precondition(turns == expected && !audio.detected)
+    precondition(fragments == expected && !audio.detected)
   }
   // A 22-second chunk boundary inside a pause must not reset the silence clock.
   feed(true, 430)
   feed(false, 10)
-  precondition(audio.continuing && turns == 10)
+  precondition(audio.continuing && fragments == 10)
   feed(false, 14)
-  precondition(turns == 11 && !audio.continuing)
+  precondition(fragments == 11 && !audio.continuing)
   for _ in 0..<10 { _ = audio.record(sound) }
   for _ in 0..<60 { precondition(audio.record([Float](repeating: 0, count: rate / 20)) == .more) }
   precondition(audio.take(final: true).detected)
