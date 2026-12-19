@@ -397,6 +397,7 @@ test("Interface strings and English documentation stay in English", () => {
     "src/workspace.js",
     "package.json",
     "src/launcher/main.swift",
+    "src/launcher/Guide.swift",
     "src/native/main.swift",
     "src/native/HeadphoneControls.swift",
     "README.md",

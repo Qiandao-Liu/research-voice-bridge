@@ -14,35 +14,30 @@ Timer.scheduledTimer(withTimeInterval: 0.05, repeats: false) { _ in
     alert.runModal()
     exit(1)
   }
+  let choice = MainActor.assumeIsolated { ProjectChooser().run() }
+  guard choice != .cancel else { exit(0) }
   guard
     let vscode = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.microsoft.VSCode")
   else {
     fail("Install Visual Studio Code for Apple Silicon first.")
   }
   let code = vscode.appendingPathComponent("Contents/Resources/app/bin/code")
-  let alert = NSAlert()
-  alert.messageText = "Research Voice Bridge"
-  alert.informativeText =
-    "Choose where to use Codex. The first launch installs the bundled extension. Click Voice in VS Code to start listening."
-  alert.addButton(withTitle: "New")
-  alert.addButton(withTitle: "Open")
-  alert.addButton(withTitle: "Cancel")
   let folder: URL
-  switch alert.runModal() {
-  case .alertFirstButtonReturn:
+  switch choice {
+  case .new:
     folder = fm.homeDirectoryForCurrentUser.appendingPathComponent(
       "Research Voice Bridge/Projects/Research-" + UUID().uuidString.lowercased())
     do { try fm.createDirectory(at: folder, withIntermediateDirectories: true) } catch {
       fail("Could not create a research folder. Check your folder permissions.")
     }
-  case .alertSecondButtonReturn:
+  case .open:
     let picker = NSOpenPanel()
     picker.canChooseDirectories = true
     picker.canChooseFiles = true
     picker.allowedContentTypes = [UTType(filenameExtension: "code-workspace")!]
     guard picker.runModal() == .OK, let selection = picker.url else { exit(0) }
     folder = selection
-  default: exit(0)
+  case .cancel: exit(0)
   }
   let panel = NSPanel(
     contentRect: NSRect(x: 0, y: 0, width: 450, height: 70), styleMask: [.titled],

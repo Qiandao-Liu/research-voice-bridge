@@ -69,10 +69,10 @@ Mac 负责听写和朗读。你选用的 Codex 推理模型在本地项目中执
 ## 双击启动，无需终端
 
 1. 安装 Apple Silicon 版 VS Code 和官方 Codex 扩展，用 ChatGPT 登录。
-2. 在 Finder 里双击可信克隆目录中的 **Start Voice Bridge.app**。选 **New（新建工作区）** 在 ~/Research Voice Bridge 下创建新文件夹，或选 **Open（已有工作区）** 打开已有文件夹或 .code-workspace 文件。请保留启动器在仓库中的位置。首次运行或升级时自动组装并安装扩展，无需 Node、Python 或开发工具。
+2. 在 Finder 里双击可信克隆目录中的 **Start Voice Bridge.app**。窗口内的 **User Guide** 提供快速上手、语音口令和 AirPods 手势图解。选 **New Project（新建工作区）** 在 ~/Research Voice Bridge 下创建新文件夹，或选 **Open Project…（已有工作区）** 打开已有文件夹或 .code-workspace 文件。请保留启动器在仓库中的位置。首次运行或升级时自动组装并安装扩展，无需 Node、Python 或开发工具。
 3. 在 VS Code 中只信任你认识的文件夹。点击 **Voice** 或按 **⇧⌥⌘V**（`Toggle voice mode`）开始监听，并授予麦克风权限。启动器不会自动开麦。按 **⇧⌥⌘W**（`Open workspace`）可另开项目。升级后如窗口已打开，请重新加载。
 
-**工作区自动命名。** 在 Finder 选 **New**，或在 `Open workspace` 中选 **New research folder**。语音或文字对话成功完成两轮后，扩展会分别截取两次提问的前 600 个字符，通过一次额外的临时 Codex 请求生成名称，会消耗额度。语音控制、取消及失败的轮次不计入。名称最多包含三个小写英文单词，以下划线连接，例如 `retrieval_quality_test`。
+**工作区自动命名。** 在 Finder 选 **New Project**，或在 `Open workspace` 中选 **New research folder**。语音或文字对话成功完成两轮后，扩展会分别截取两次提问的前 600 个字符，通过一次额外的临时 Codex 请求生成名称，会消耗额度。语音控制、取消及失败的轮次不计入。名称最多包含三个小写英文单词，以下划线连接，例如 `retrieval_quality_test`。
 
 当前窗口会显示新名称，已有自定义工作区标题时会保留。以后打开 `~/Research Voice Bridge/retrieval_quality_test.code-workspace` 即可按主题找到项目并继续对话。项目文件保留在 `~/Research Voice Bridge/Projects/` 下，路径不变。不会覆盖已有项目或工作区文件。如果命名失败，可以查看转写日志，重新打开项目并成功完成下一轮对话后重试。
 
