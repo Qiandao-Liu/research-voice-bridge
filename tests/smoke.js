@@ -40,7 +40,7 @@ Module._load = function (k, ...a) {
   return k === "vscode" ? fake : orig.call(this, k, ...a);
 };
 function init() {
-  require("./extension").activate({
+  require("../src/extension").activate({
     subscriptions: subs,
     workspaceState: {
       get: (k) => state.get(k),

@@ -7,5 +7,5 @@ Both project READMEs embed this silent, four-second loop. To rebuild it on macOS
 ```sh
 python3 -m venv /tmp/bridge-teaser
 /tmp/bridge-teaser/bin/python -m pip install skia-python numpy pillow
-/tmp/bridge-teaser/bin/python teaser/render.py
+/tmp/bridge-teaser/bin/python docs/teaser/render.py
 ```

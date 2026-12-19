@@ -8,7 +8,7 @@ Your Mac handles speech. The Codex reasoning model you choose works in your loca
 
 Experimental · Apple Silicon · macOS 14+ · [Quick start](#open-without-a-terminal) · [Troubleshooting](#troubleshooting)
 
-![Talk research with Codex. A researcher wearing headphones holds a cup of coffee.](teaser/preview.gif)
+![Talk research with Codex. A researcher wearing headphones holds a cup of coffee.](docs/teaser/preview.gif)
 
 ## Voice controls
 
@@ -73,7 +73,7 @@ Gestures control playback and report status. They cannot submit prompts, approve
 
 The current window shows the name unless you set a custom workspace title. Reopen `~/Research Voice Bridge/retrieval_quality_test.code-workspace` to see the named project and continue the conversation. Project files stay in `~/Research Voice Bridge/Projects/` so their paths remain stable. Existing projects and workspace files are never overwritten. If naming fails, check the transcript and reopen the project to retry after the next successful turn.
 
-The launcher is locally signed and not notarized. If macOS blocks it, review the source and use the build instructions below. The clone includes the [model and licenses](models/README.md). Only speech runs offline. Codex still requires connectivity.
+The launcher is locally signed and not notarized. If macOS blocks it, review the source and use the build instructions below. The clone includes the [model and licenses](assets/models/README.md). Only speech runs offline. Codex still requires connectivity.
 
 ## Build from source (optional)
 
@@ -157,10 +157,10 @@ Search for `researchVoice` in **User Settings**. Stop and restart voice mode aft
 
 ## Development and testing
 
-The Swift helper handles speech. Rebuild the Finder launcher with `bash launcher/build.sh`. The extension talks to Codex App Server over stdio JSON-RPC. See the [architecture notes](ARCHITECTURE.md) and [manual checklist](CHECKLIST.md).
+The Swift helper handles speech. Rebuild the Finder launcher with `bash src/launcher/build.sh`. The extension talks to Codex App Server over stdio JSON-RPC. See the [architecture notes](docs/ARCHITECTURE.md) and [manual checklist](docs/CHECKLIST.md).
 
 - `npm test` runs offline checks including simulated turns. Physical gestures, media routing, reconnection, permissions, sleep and long sessions still need manual testing.
-- `node smoke.js` optionally uses the local Codex CLI and **one real subscription request** in a temporary folder to check text and session recovery. It does not use the microphone.
+- `node tests/smoke.js` optionally uses the local Codex CLI and **one real subscription request** in a temporary folder to check text and session recovery. It does not use the microphone.
 - Issues and pull requests are welcome. Include macOS and VS Code versions, reproduction steps, test results and redacted logs. Remove credentials, private transcripts and project data.
 
 [MIT License](LICENSE)

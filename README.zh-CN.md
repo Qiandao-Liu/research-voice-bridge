@@ -8,7 +8,7 @@ Mac 负责听写和朗读。你选用的 Codex 推理模型在本地项目中执
 
 实验版 · Apple Silicon · macOS 14+ · [双击启动](#双击启动无需终端) · [常见问题](#常见问题)
 
-![戴上耳机，边喝咖啡边和 Codex 讨论研究。](teaser/preview.gif)
+![戴上耳机，边喝咖啡边和 Codex 讨论研究。](docs/teaser/preview.gif)
 
 ## 语音控制
 
@@ -73,7 +73,7 @@ Mac 负责听写和朗读。你选用的 Codex 推理模型在本地项目中执
 
 当前窗口会显示新名称，已有自定义工作区标题时会保留。以后打开 `~/Research Voice Bridge/retrieval_quality_test.code-workspace` 即可按主题找到项目并继续对话。项目文件保留在 `~/Research Voice Bridge/Projects/` 下，路径不变。不会覆盖已有项目或工作区文件。如果命名失败，可以查看转写日志，重新打开项目并成功完成下一轮对话后重试。
 
-启动器经过本地签名，未经 Apple 公证。如 macOS 阻止运行，请审查源码后按下文构建。仓库已包含[模型与许可](models/README.md)。语音识别离线运行，Codex 仍需要联网。
+启动器经过本地签名，未经 Apple 公证。如 macOS 阻止运行，请审查源码后按下文构建。仓库已包含[模型与许可](assets/models/README.md)。语音识别离线运行，Codex 仍需要联网。
 
 ## 从源码构建（可选）
 
@@ -157,10 +157,10 @@ Codex 提供可用的模型和推理档位。扩展按工作区记忆选择，�
 
 ## 开发与测试
 
-Swift 助手负责语音处理。运行 `bash launcher/build.sh` 重新构建 Finder 启动器。扩展通过标准输入输出上的 JSON-RPC 与 Codex App Server 通信。详见[架构说明](ARCHITECTURE.md)和[人工验收清单](CHECKLIST.md)（均为英文）。
+Swift 助手负责语音处理。运行 `bash src/launcher/build.sh` 重新构建 Finder 启动器。扩展通过标准输入输出上的 JSON-RPC 与 Codex App Server 通信。详见[架构说明](docs/ARCHITECTURE.md)和[人工验收清单](docs/CHECKLIST.md)（均为英文）。
 
 - `npm test` 运行离线检查，包含模拟多轮对话。实体耳机手势、媒体指令路由、断开重连、系统权限、休眠和长时间运行仍需人工验证。
-- 可选的 `node smoke.js` 使用本机 Codex CLI，在临时目录发送**一次真实的订阅请求**，验证文字对话和会话恢复。不会使用麦克风。
+- 可选的 `node tests/smoke.js` 使用本机 Codex CLI，在临时目录发送**一次真实的订阅请求**，验证文字对话和会话恢复。不会使用麦克风。
 - 欢迎提交 Issue 和 Pull Request。请附上 macOS 和 VS Code 版本、复现步骤、测试结果及脱敏日志。请移除凭据、私密对话和项目数据。
 
 [MIT 许可证](LICENSE)

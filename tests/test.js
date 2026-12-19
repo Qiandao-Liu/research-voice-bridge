@@ -1,6 +1,6 @@
 const test = require("node:test"),
   assert = require("node:assert/strict");
-const core = require("./core");
+const core = require("../src/core");
 test("sentence before completion, split fences, logs, JSON, paths", () => {
   const out = [],
     s = new core.Stream((x) => out.push(x));
@@ -57,13 +57,13 @@ test(
       execFileSync(
         "swiftc",
         [
-          "native/TiltDetector.swift",
-          "native/SpeechBuffer.swift",
-          "native/tests/main.swift",
+          "src/native/TiltDetector.swift",
+          "src/native/SpeechBuffer.swift",
+          "src/native/tests/main.swift",
           "-o",
           bin,
         ],
-        { cwd: __dirname },
+        { cwd: require("node:path").dirname(__dirname) },
       );
       execFileSync(bin);
     } finally {
@@ -165,7 +165,7 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
       };
     return orig.call(this, k, ...a);
   };
-  const ext = require("./extension");
+  const ext = require("../src/extension");
   mod._load = orig;
   ext.activate({
     asAbsolutePath: (x) => x,
@@ -273,14 +273,14 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
 
 test("both READMEs cover the extension settings, commands and voice controls", () => {
   const { readFileSync } = require("node:fs");
-  const { commands, configuration } = require("./package.json").contributes;
+  const { commands, configuration } = require("../package.json").contributes;
   const names = [
     ...commands.map(({ title }) => title.replace(/^Voice Bridge: /, "")),
     ...Object.keys(configuration.properties),
   ];
   for (const file of ["README.md", "README.zh-CN.md"]) {
     const doc = readFileSync(
-      require("node:path").join(__dirname, file),
+      require("node:path").join(__dirname, "..", file),
       "utf8",
     );
     for (const name of names) {
@@ -323,15 +323,15 @@ test("both READMEs cover the extension settings, commands and voice controls", (
 
 test("Interface strings and English documentation stay in English", () => {
   for (const file of [
-    "extension.js",
-    "workspace.js",
+    "src/extension.js",
+    "src/workspace.js",
     "package.json",
-    "launcher/main.swift",
-    "native/main.swift",
-    "native/HeadphoneControls.swift",
+    "src/launcher/main.swift",
+    "src/native/main.swift",
+    "src/native/HeadphoneControls.swift",
     "README.md",
-    "ARCHITECTURE.md",
-    "CHECKLIST.md",
+    "docs/ARCHITECTURE.md",
+    "docs/CHECKLIST.md",
   ]) {
     assert.doesNotMatch(
       require("node:fs").readFileSync(file, "utf8"),
@@ -341,7 +341,7 @@ test("Interface strings and English documentation stay in English", () => {
   }
 });
 
-const projects = require("./workspace");
+const projects = require("../src/workspace");
 test("Workspace names survive reload, count two prompts only and keep state by project", async () => {
   const values = new Map();
   const state = {

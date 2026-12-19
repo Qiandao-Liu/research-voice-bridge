@@ -1,18 +1,16 @@
 *.vsix
 *.zip
-native/**
-build.sh
-test.js
-smoke.js
+src/native/**
+src/launcher/**
+tests/**
 package.sh
-teaser/**
+docs/**
 AGENTS.md
 .gitignore
-models/*.bz2.*
-vendor/runtime.tar.bz2
-vendor/c-api.h
-launcher/**
+assets/models/*.bz2.*
+assets/vendor/runtime.tar.bz2
+assets/vendor/c-api.h
 Start Voice Bridge.app/**
 README.zh-CN.md
-icon/*.swift
-icon/*.svg
+assets/icon/*.swift
+assets/icon/*.svg

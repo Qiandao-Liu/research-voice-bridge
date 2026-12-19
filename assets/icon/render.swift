@@ -8,7 +8,7 @@ try files.createDirectory(at: temp, withIntermediateDirectories: true)
 defer { try? files.removeItem(at: temp) }
 let icons = temp.appendingPathComponent("Voice.iconset")
 try files.createDirectory(at: icons, withIntermediateDirectories: false)
-let source = NSImage(contentsOfFile: "icon/voice.svg")!
+let source = NSImage(contentsOfFile: "assets/icon/voice.svg")!
 for points in [16, 32, 128, 256, 512] {
   for scale in [1, 2] {
     let size = points * scale
@@ -24,7 +24,7 @@ for points in [16, 32, 128, 256, 512] {
     let suffix = scale == 2 ? "@2x" : ""
     try png.write(to: icons.appendingPathComponent("icon_\(points)x\(points)\(suffix).png"))
     if CommandLine.arguments.count == 1 && points == 256 && scale == 1 {
-      try png.write(to: URL(fileURLWithPath: "icon/voice.png"))
+      try png.write(to: URL(fileURLWithPath: "assets/icon/voice.png"))
     }
   }
 }

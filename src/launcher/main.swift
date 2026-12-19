@@ -92,7 +92,7 @@ Timer.scheduledTimer(withTimeInterval: 0.05, repeats: false) { _ in
         defer { try? FileManager.default.removeItem(at: tmp) }
         _ = try run(
           URL(fileURLWithPath: "/bin/bash"),
-          [root.appendingPathComponent("launcher/assemble.sh").path, root.path, tmp.path])
+          [root.appendingPathComponent("src/launcher/assemble.sh").path, root.path, tmp.path])
         _ = try run(code, ["--install-extension", tmp.path])
       }
       _ = try run(code, ["--new-window", folder.path])

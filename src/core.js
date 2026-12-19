@@ -70,7 +70,7 @@ class Server {
     await this.call("initialize", {
       clientInfo: {
         name: "research_voice_bridge",
-        version: require("./package.json").version,
+        version: require("../package.json").version,
       },
     });
     this.send({ method: "initialized" });
@@ -166,7 +166,7 @@ function policy(cwd, model, write) {
   };
 }
 const gestureDefaults =
-  require("./package.json").contributes.configuration.properties[
+  require("../package.json").contributes.configuration.properties[
     "researchVoice.gestureActions"
   ].default;
 

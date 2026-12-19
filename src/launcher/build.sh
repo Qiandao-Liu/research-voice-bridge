@@ -17,6 +17,6 @@ cat > "$app/Contents/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 mkdir -p "$app/Contents/Resources"
-swift icon/render.swift "$app/Contents/Resources/Voice.icns"
-swiftc -target arm64-apple-macosx14.0 -O launcher/main.swift -o "$app/Contents/MacOS/Start"
+swift assets/icon/render.swift "$app/Contents/Resources/Voice.icns"
+swiftc -target arm64-apple-macosx14.0 -O src/launcher/main.swift -o "$app/Contents/MacOS/Start"
 codesign --force -s - "$app"
