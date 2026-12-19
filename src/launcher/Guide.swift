@@ -52,7 +52,7 @@ struct LauncherGuide: View {
         case .voice:
           row(
             "waveform", "“Send draft”  ·  “Discard draft”",
-            "Say “send draft” alone or at the end of your question. Say “discard draft” separately to clear it."
+            "Say “send draft” or “confirm and send” after your question. Say “discard draft” separately to clear it."
           )
           Divider()
           row(

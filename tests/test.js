@@ -40,6 +40,37 @@ test("Only a terminal confirmation is stripped from the spoken draft", () => {
     assert.equal(core.sendSuffix(text), undefined);
   }
 });
+test("Misheard send attempts are never confirmations or standalone draft fragments", () => {
+  for (const text of [
+    "Sand draft.",
+    "Sent draft",
+    "Sender draft!",
+    "Sent drift.",
+    "Sendrift.",
+    "Confirm and sent.",
+  ]) {
+    assert.deepEqual(core.spokenInput(text), { action: "retry", body: "" });
+  }
+  assert.deepEqual(
+    core.spokenInput(
+      "Compare these. Sent draft. Sand draft. Sender draft. Sent drift. Sendrift. Confirm and send.",
+    ),
+    { action: "send", body: "Compare these." },
+  );
+  assert.deepEqual(core.spokenInput("Please review the sent draft."), {
+    action: "retry",
+    body: "Please review the sent draft.",
+  });
+  assert.equal(core.spokenInput("Don't confirm and send").action, undefined);
+  assert.equal(
+    core.spokenInput("Discuss sand draft and wind.").body,
+    "Discuss sand draft and wind.",
+  );
+  assert.deepEqual(core.spokenInput("分析结果，confirm and send。"), {
+    action: "send",
+    body: "分析结果",
+  });
+});
 test("least privilege", () => {
   for (const w of [false, true]) {
     const p = core.policy("/tmp", "dynamic", w);
@@ -322,12 +353,28 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async () =
   await tick();
   assert.equal(spoken.at(-1).text, "Waiting for approval in VS Code.");
   assert.equal(responses.length, 0);
-  await commands.review();
-  assert.equal(responses[0].result.decision, "decline");
-  hear({ text: "next, send draft." });
+  assert.equal(snapshot().approval, true);
+  hear({ text: "next" });
+  for (const text of [
+    "Sent draft.",
+    "Sand draft.",
+    "Sender draft.",
+    "Sent drift.",
+    "Sendrift.",
+  ]) {
+    hear({ text });
+    assert.equal(snapshot().draft, "next");
+    assert.equal(snapshot().queued, 0);
+    assert.match(snapshot().retryHint, /confirm and send/);
+  }
+  hear({ text: "Confirm and send." });
   await afterPreparation();
   assert.equal(snapshot().queued, 1);
   assert.equal(snapshot().pending, "next");
+  assert.equal(responses.length, 0);
+  await commands.review();
+  assert.equal(responses[0].result.decision, "decline");
+  assert.equal(snapshot().approval, false);
   assert.equal(calls.at(-1).p.input[0].text, "test");
   done();
   await tick();

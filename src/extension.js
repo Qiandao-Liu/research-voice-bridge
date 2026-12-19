@@ -4,8 +4,7 @@ const v = require("vscode"),
 const {
   Server,
   pipe,
-  command,
-  sendSuffix,
+  spokenInput,
   Stream,
   policy,
   gestureAction,
@@ -72,6 +71,8 @@ exports.activate = (ctx) => {
           .filter(Boolean)
           .join("\n"),
       ),
+      approval: reviews.size > 0,
+      retryHint: notice.startsWith("Not sent") ? notice : "",
       status: reviews.size
         ? "Approval required in VS Code"
         : notice ||
@@ -363,14 +364,18 @@ exports.activate = (ctx) => {
       if (!text) return;
       disarm();
       notice = preview = "";
-      const prefix = sendSuffix(text);
-      if (prefix) draft.push(prefix);
-      const action = prefix !== undefined ? "send" : command(text);
+      const { action, body } = spokenInput(text);
+      if (body) draft.push(body);
       if (action) {
         print("Voice command › " + action);
         render();
       }
       switch (action) {
+        case "retry":
+          notice = "Not sent · Check the draft and say “confirm and send”";
+          cue("error");
+          render();
+          return;
         case "send":
           return sendDraft();
         case "discard":
@@ -405,12 +410,7 @@ exports.activate = (ctx) => {
         }
       }
       // Silence only produces a local fragment. Manual release is an explicit send.
-      draft.push(text);
       if (cfg("manual")) return sendDraft();
-      if (/\b(?:sent|scent|centent)\s+draft[.!?。！？]*$/iu.test(text)) {
-        notice = "Not sent · Check draft and repeat “send draft”";
-        cue("error");
-      }
       render();
       return;
     }

@@ -15,3 +15,6 @@ README.zh-CN.md
 assets/icon/*.swift
 assets/icon/*.svg
 assets/models/*.onnx
+
+Screenshot*
+**/Screenshot*

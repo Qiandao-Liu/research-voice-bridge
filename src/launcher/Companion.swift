@@ -7,6 +7,8 @@ struct ChatFrame: Decodable {
     let id, role, text: String
   }
   var projectName: String?
+  var approval: Bool?
+  var retryHint: String?
   var messages: [Line] = []
   var draft = ""
   var pending = ""
@@ -145,7 +147,8 @@ struct ConversationView: View {
       }.padding(.horizontal, 18).padding(.vertical, 12)
       Divider()
       HStack(spacing: 9) {
-        Circle().fill(feed.connected ? Color.green : Color.orange).frame(width: 8, height: 8)
+        Circle().fill(feed.connected && data.approval != true ? Color.green : Color.orange).frame(
+          width: 8, height: 8)
         Text(data.status).font(.headline).lineLimit(2)
         Spacer()
         if !data.playback.isEmpty && data.status != data.playback && data.status != "Speech paused"
@@ -159,6 +162,21 @@ struct ConversationView: View {
             .help("Follow new messages")
         }
       }.padding(.horizontal, 22).padding(.vertical, 10).background(Color.indigo.opacity(0.065))
+      if data.approval == true {
+        HStack(spacing: 12) {
+          Image(systemName: "hand.raised.fill").foregroundStyle(.orange)
+          Text(
+            "In VS Code, click Approval required in the status bar to review the request. Queued messages wait for this task."
+          )
+          .font(.callout).fixedSize(horizontal: false, vertical: true)
+          Spacer()
+          Button("Show VS Code") {
+            if pinned { pinned = false }
+            NSRunningApplication.runningApplications(withBundleIdentifier: "com.microsoft.VSCode")
+              .first?.activate(options: [.activateAllWindows])
+          }
+        }.padding(.horizontal, 20).padding(.vertical, 12).background(Color.orange.opacity(0.09))
+      }
       if data.messages.isEmpty {
         VStack(spacing: 12) {
           Image(systemName: "waveform").font(.system(size: 38, weight: .medium)).foregroundStyle(
@@ -211,6 +229,9 @@ struct ConversationView: View {
           Spacer()
           Text(data.mic).font(.callout).foregroundStyle(.secondary).lineLimit(2)
         }
+        if data.approval == true, let hint = data.retryHint, !hint.isEmpty {
+          Label(hint, systemImage: "exclamationmark.triangle").font(.callout)
+        }
         if data.draft.isEmpty {
           Text("Your words will appear here as you pause.").foregroundStyle(.secondary)
         } else {
@@ -221,7 +242,7 @@ struct ConversationView: View {
           .defaultScrollAnchor(.bottom).frame(height: data.draft.count > 45 ? 72 : 26)
         }
         Divider()
-        Label("“Send draft” to submit  ·  “Discard draft” to clear", systemImage: "mic").font(
+        Label("“Confirm and send” to submit  ·  “Discard draft” to clear", systemImage: "mic").font(
           .callout
         ).foregroundStyle(.secondary)
       }.padding(18)

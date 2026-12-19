@@ -12,7 +12,7 @@ Experimental · Apple Silicon · macOS 14+ · [Quick start](#open-without-a-term
 
 ## Voice controls
 
-**Start once.** Click **Voice** or press **⌘⌥V** or **⌘⇧⌥V**. Speak when you see `Listening · Hands-free`. Think for as long as you like. Pauses add text to a local draft and **never send it**. Say **“send draft”** on its own or directly at the end of your request. The bridge removes the command and sends the combined draft.
+**Start once.** Click **Voice** or press **⌘⌥V** or **⌘⇧⌥V**. Speak when you see `Listening · Hands-free`. Think for as long as you like. Pauses add text to a local draft and **never send it**. Say **“confirm and send”** or **“send draft”** on its own or at the end of your request. The bridge removes the command and sends the combined draft.
 
 **Interrupt naturally.** With matching headphones, speaking pauses the reply. Keep talking to add to your draft, or say **“resume reading”** to pick up where you left off. Sending a new question ends the old playback. Say **“end voice mode”** to stop and discard the draft. With speakers and an empty device setting, listening resumes after playback.
 
@@ -20,10 +20,11 @@ Experimental · Apple Silicon · macOS 14+ · [Quick start](#open-without-a-term
 >
 > *Pause to think.* “Also check for overlap with the training set. Keep the files unchanged. Send draft.”
 
-Reserve the final words “send draft” for submission. Say other commands **on their own**. A command in the middle of a sentence stays in the draft. Typed prompts bypass the draft. See the [Mandarin commands](README.zh-CN.md).
+Reserve “confirm and send” and “send draft” at the end of a sentence for submission. Say other commands **on their own**. A command in the middle of a sentence stays in the draft. Typed prompts bypass the draft. See the [Mandarin commands](README.zh-CN.md).
 
 | English | Effect |
 | --- | --- |
+| confirm and send | Submit all draft fragments together. |
 | send draft | Send the whole draft once. An empty draft does nothing. |
 | discard draft | Clear unsent speech. |
 | pause reading | Pause playback and keep listening. Codex keeps working. |
@@ -36,7 +37,7 @@ Reserve the final words “send draft” for submission. Say other commands **on
 | save this idea | Save the last complete reply in workspace state. Open `Show research notes` to read it. |
 | end voice mode | Stop listening and playback. Active and queued tasks can still run. |
 
-**Listen for feedback.** One short note means the bridge recognized your send command and is preparing the text. Two rising notes mean Codex accepted the request. A quiet pulse every 12 seconds means it is still thinking. A falling pair signals a pause when you interrupt. A lower pair signals a problem. If the command was misheard, check the draft and repeat “send draft” separately. Queued requests get the acceptance sound only when they start.
+**Listen for feedback.** One short note means the bridge recognized your send command and is preparing the text. Two rising notes mean Codex accepted the request. A quiet pulse every 12 seconds means it is still thinking. A falling pair signals a pause when you interrupt. A lower pair signals a problem. If you see “Not sent”, check the draft and say “confirm and send” separately. Common isolated mishearings such as “sand draft” trigger a retry prompt and stay out of the draft. Queued requests get the acceptance sound only when they start.
 
 ## AirPods controls (experimental)
 
@@ -146,7 +147,7 @@ Search for `researchVoice` in **User Settings**. Stop and restart voice mode aft
 
 ## Permissions and privacy
 
-- The default sandbox is `read-only` with the `untrusted` approval policy. If you see `Approval required`, run `Review pending approval`. Check the command, directory and reason before choosing **Approve once** or **Decline**. Voice cannot approve actions. Only command and file change requests sent by Codex are shown.
+- The default sandbox is `read-only` with the `untrusted` approval policy. If you see `Approval required`, click **Show VS Code** in the chat, then click the approval indicator in the VS Code status bar or run `Review pending approval`. Queued messages wait until the current task finishes. Check the command, directory and reason before choosing **Approve once** or **Decline**. Voice cannot approve actions. Only command and file change requests sent by Codex are shown.
 - Enable `researchVoice.workspaceWrite` only in a project where unattended file edits and deletions are acceptable. Run `Developer: Reload Window` after changing it. This is a user setting that can affect other workspaces. Turn it off and reload when finished.
 - Transcriptions appear in local output. Keep secrets out of speech and review tool access, including MCP and network access.
 - Speech recognition and output filtering can make mistakes. Verify commands, results and logs. There is no independent spending limit or dangerous-action detector. Avoid unattended costly or destructive tasks. Turn voice mode off before driving.

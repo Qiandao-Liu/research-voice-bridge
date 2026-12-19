@@ -137,7 +137,7 @@ const actions = {
     "cancel current task",
   ],
   repeat: ["重复刚才的结论", "repeat the conclusion", "repeat"],
-  send: ["确认发送", "send draft"],
+  send: ["确认发送", "send draft", "confirm and send"],
   discard: ["清空草稿", "discard draft"],
   pause: ["暂停朗读", "暂停播报", "pause reading", "pause speech"],
   resume: [
@@ -166,7 +166,10 @@ function command(s) {
 // Offline recognition may join a request and the final command in one segment.
 // Only reserve an unquoted terminal phrase, never one in the middle of a request.
 function sendSuffix(text) {
-  const match = /(?:\bsend\s+draft|确认发送)[\s.,!?。！？]*$/iu.exec(text);
+  const match =
+    /(?:\b(?:send\s+draft|confirm\s+and\s+send)|确认发送)[\s.,!?。！？]*$/iu.exec(
+      text,
+    );
   if (!match) return;
   const prefix = text.slice(0, match.index).trimEnd();
   if (
@@ -176,6 +179,26 @@ function sendSuffix(text) {
   )
     return;
   return prefix.replace(/[,，、:：;；]+$/u, "").trim();
+}
+// A near match can ask for a retry, never authorize submission. Remove only
+// isolated attempts. Preserve ordinary prose such as "review the sent draft".
+const nearSend =
+  /\b(?:(?:sent|scent|centent|sand|sender)\s+draft|sent\s+drift|sendrift|confirm\s+and\s+sent)[\s.,!?。！？]*$/iu;
+function spokenInput(text) {
+  const prefix = sendSuffix(text);
+  let body = prefix ?? text;
+  const retry = prefix === undefined && nearSend.test(body);
+  while (body) {
+    const match = nearSend.exec(body);
+    if (!match) break;
+    const before = body.slice(0, match.index).trimEnd();
+    if (before && !/[.!?。！？]$/u.test(before)) break;
+    body = before;
+  }
+  if (prefix !== undefined) return { action: "send", body };
+  if (retry) return { action: "retry", body };
+  const action = command(text);
+  return { action, body: action ? "" : text };
 }
 function policy(cwd, model, write) {
   return {
@@ -206,6 +229,7 @@ function gestureAction(mode, event, overrides) {
 }
 module.exports = {
   sendSuffix,
+  spokenInput,
   Server,
   pipe,
   Stream,
