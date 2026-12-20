@@ -87,6 +87,31 @@ test("uncertain discard keeps the draft and prompts for a retry", () => {
     "Discuss this guy draft.",
   );
 });
+test("local playback commands stay out of mixed dictation and submissions", () => {
+  for (const [speech, body] of [
+    [
+      "Pause reading. Compare the plots, resume reading. Send draft.",
+      "Compare the plots.",
+    ],
+    ["暂停朗读，解释这个模型。继续朗读。确认发送", "解释这个模型。"],
+    ["Paws reading, check this resume reeding send draft", "check this"],
+    ["Pause reading, resume reading, send draft", ""],
+  ]) {
+    assert.deepEqual(core.spokenInput(speech), {
+      action: "send",
+      controls: ["pause", "resume"],
+      body,
+    });
+  }
+  for (const phrase of [
+    "Explain “pause reading” to me.",
+    "Do not resume reading.",
+    "Don't pause reading.",
+  ]) {
+    assert.equal(core.spokenInput(phrase).body, phrase);
+  }
+  assert.notEqual(core.spokenInput("send draft pause reading").action, "send");
+});
 test("least privilege", () => {
   for (const w of [false, true]) {
     const p = core.policy("/tmp", "dynamic", w);
@@ -192,7 +217,8 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async (t) 
     }
     call(method, p) {
       calls.push({ method, p });
-      if (method === "thread/start")
+      if (method === "thread/list") return { data: [{ id: "t", cwd: p.cwd }] };
+      if (method === "thread/start" || method === "thread/resume")
         return {
           ...p,
           thread: { id: "t", cwd: p.cwd, turns: [] },
@@ -285,6 +311,18 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async (t) 
   assert.equal(spoken[0].profilePath, onboarding.profilePath);
   assert.equal(spoken[0].modelDirectory, "offline");
   assert.equal(spoken[0].manual, false);
+  const instructions = calls.find((c) => c.method === "thread/start").p
+    .developerInstructions;
+  assert.match(instructions, /spoken conversation/);
+  assert.match(instructions, /read aloud/);
+  assert.match(instructions, /Do not include images, ASCII art/);
+  const originalPick = vscode.window.showQuickPick;
+  vscode.window.showQuickPick = (options) =>
+    options.find((s) => s.speed === 1.5);
+  await commands.speed();
+  assert.equal(snapshot().speed, 1.5);
+  assert.deepEqual(spoken.at(-1), { op: "speed", speed: 1.5 });
+  vscode.window.showQuickPick = originalPick;
   hear({ text: "Keep this question" });
   hear({ text: "This guy draft." });
   assert.equal(snapshot().draft, "Keep this question");
@@ -293,7 +331,7 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async (t) 
   assert.equal(snapshot().draft, "");
   const done = () => event("turn/completed", { turn: { status: "completed" } });
   for (let n = 0; n < 10; n++) {
-    hear({ text: "讨论 hypothesis " + n });
+    hear({ text: "Pause reading. 讨论 hypothesis " + n + " resume reading" });
     await tick();
     assert.equal(calls.filter((x) => x.method === "turn/start").length, n);
     assert.match(bar.text, /Draft ready/);
@@ -503,6 +541,13 @@ test("simulated 10 rounds, interruption, queue, approvals, recovery", async (t) 
   await tick();
   assert.equal(spoken.at(-1).op, "start");
   await commands.stop();
+  await commands.fresh();
+  assert.equal(calls.at(-1).method, "thread/start");
+  assert.equal(calls.at(-1).p.developerInstructions, instructions);
+  vscode.window.showQuickPick = (options) => options[0];
+  await commands.resume();
+  assert.equal(calls.at(-1).method, "thread/resume");
+  assert.equal(calls.at(-1).p.developerInstructions, instructions);
   const opened = [];
   vscode.window.showQuickPick = (items) => items.find((x) => x.fresh === false);
   vscode.window.showOpenDialog = () => [{ fsPath: "/example" }];
@@ -572,6 +617,8 @@ test("Interface strings and English documentation stay in English", () => {
     "src/companion.js",
     "src/launcher/Companion.swift",
     "src/native/Cues.swift",
+    "src/native/Calibration.swift",
+    "src/native/SpeechPlayer.swift",
     "src/workspace.js",
     "package.json",
     "src/launcher/main.swift",
@@ -665,7 +712,17 @@ test(
     const home = fs.mkdtempSync("/tmp/rvb-ipc-");
     const chat = new Conversation();
     chat.add("You", "Question");
-    const server = listen(home, () => chat.recent(), assert.fail, home);
+    const speeds = [];
+    const server = listen(
+      home,
+      () => chat.recent(),
+      assert.fail,
+      home,
+      (value) => {
+        speeds.push(value);
+        server.update();
+      },
+    );
     t.after(() => {
       server.dispose();
       fs.rmSync(home, { recursive: true, force: true });
@@ -675,6 +732,9 @@ test(
     t.after(() => client.destroy());
     const [first] = await once(client, "data");
     assert.equal(JSON.parse(first)[0].text, "Question");
+    client.write(Buffer.from([40]));
+    await once(client, "data");
+    assert.deepEqual(speeds, [4]);
     chat.reply("id", "Streaming");
     chat.reply("id", " answer");
     chat.reply("id", "Final answer", true);
@@ -684,5 +744,8 @@ test(
       JSON.parse(next).map((x) => x.text),
       ["Question", "Final answer"],
     );
+    client.write("send draft");
+    await once(client, "close");
+    assert.deepEqual(speeds, [4]);
   },
 );

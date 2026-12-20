@@ -187,7 +187,48 @@ const nearSend =
 // Keep isolated failed discard attempts out of drafts. Never erase on text similarity.
 const nearDiscard =
   /^(?:(?:dis|this|disk)\s*(?:car|card|guy|guard)\s*(?:d|dra[fv]t(?:ra|raft)?|drift)[\s.,!?。！？]*)+$/iu;
+// A single ASR result may contain several playback commands and real dictation.
+// Resolve submission on the original text so removing a control cannot expose a new send suffix.
+const playbackPhrase =
+  /(?:\b(?:please\s+)?(?:(?:pause|paws|resume|stop)[\s,.-]*(?:reading|reeding)|pause\s+speech|stop\s+speaking)\b|(?:暂停|继续|停止)(?:朗读|播报))/giu;
 function spokenInput(text) {
+  const parsed = parseDraft(text);
+  if (!parsed.body) return parsed;
+  const controls = [];
+  const body = parsed.body.replace(playbackPhrase, (phrase, index, source) => {
+    const before = source.slice(0, index).trimEnd();
+    if (
+      /(?:\b(?:not|never|don['’]t|say|phrase|words?|called|explain|means?)|不要|别|不|说|[“"'‘])$/iu.test(
+        before,
+      )
+    )
+      return phrase;
+    const key = phrase.replace(/^please\s+/i, "");
+    controls.push(
+      command(key) ||
+        (/^resume/i.test(key)
+          ? "resume"
+          : /^stop/i.test(key)
+            ? "stop"
+            : "pause"),
+    );
+    return " ";
+  });
+  if (!controls.length) return parsed;
+  return {
+    ...parsed,
+    controls,
+    body: body
+      .replace(/^[\s.,!?，。！？:：;；]+/u, "")
+      .replace(/\s+([.,!?，。！？])/gu, "$1")
+      .replace(/[,，]+([.!?。！？])/gu, "$1")
+      .replace(/([.,!?，。！？])[,，.。]+/gu, "$1")
+      .replace(/\s+/gu, " ")
+      .trim()
+      .replace(/[,，:：;；]+$/u, ""),
+  };
+}
+function parseDraft(text) {
   if (!command(text) && nearDiscard.test(text.trim()))
     return { action: "retryDiscard", body: "" };
   const prefix = sendSuffix(text);
@@ -214,7 +255,7 @@ function policy(cwd, model, write) {
     approvalPolicy: "untrusted",
     approvalsReviewer: "user",
     developerInstructions:
-      "For spoken research answers, lead with the conclusion, distinguish evidence, hypotheses and uncertainty. Explain math naturally. Match language and requested depth. Summarize experiment results, limitations and failures. Keep code and logs in fenced blocks. Treat audio as fallible. Do not delete files, transfer sensitive data, launch costly compute or perform destructive actions from voice requests. Require separate manual review for those actions.",
+      "This is a spoken conversation. Reply in ordinary text that makes sense when read aloud without a screen. Use short, natural sentences in the user’s language. Lead with the conclusion. Distinguish evidence, hypotheses and uncertainty. Explain math, symbols, results, limitations and failures in words. Do not include images, ASCII art, text drawings, diagrams, tables or other visual layouts in replies. Summarize code and logs in prose. If exact code is explicitly requested, put it in a fenced block after the spoken explanation. Treat audio as fallible. Do not delete files, transfer sensitive data, launch costly compute or perform destructive actions from voice requests. Require separate manual review for those actions.",
   };
 }
 const gestureDefaults =

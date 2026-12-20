@@ -1,23 +1,17 @@
 import Accelerate
-import CryptoKit
 import Foundation
 
 // Command templates are short sequences of normalized spectral features.
 // Raw audio and the recognizer's free-form transcripts are never serialized.
 struct VoiceSample: Codable {
   let frames: [[Float]]
-  let reading: String
 
   static func normalize(_ text: String) -> String {
     String(text.lowercased().filter { $0.isLetter || $0.isNumber })
   }
 
-  init?(_ pcm: [Float], rate: Int, transcript: String) {
-    let normalized = Self.normalize(transcript)
-    guard (3...22).contains(normalized.count), rate >= 8000, pcm.count < rate * 5 else {
-      return nil
-    }
-    reading = SHA256.hash(data: Data(normalized.utf8)).map { String(format: "%02x", $0) }.joined()
+  init?(_ pcm: [Float], rate: Int) {
+    guard rate >= 8000, !pcm.isEmpty, pcm.count < rate * 6 else { return nil }
     // Match across Bluetooth and built-in microphone sample rates.
     var samples = pcm
     if rate != 16000 {
@@ -38,7 +32,7 @@ struct VoiceSample: Codable {
     guard let peak = energy.max(), peak > 0.0001,
       let start = energy.firstIndex(where: { $0 > peak * 0.004 }),
       let end = energy.lastIndex(where: { $0 > peak * 0.004 }),
-      (16...160).contains(end - start),
+      (10...260).contains(end - start),
       let fft = vDSP_DFT_zop_CreateSetup(nil, 512, .FORWARD)
     else { return nil }
     defer { vDSP_DFT_DestroySetup(fft) }
@@ -96,7 +90,7 @@ struct VoiceSample: Codable {
     return previous[m] / Float(n + m)
   }
   var valid: Bool {
-    (17...161).contains(frames.count)
+    (11...261).contains(frames.count)
       && frames.allSatisfy { $0.count == 24 && $0.allSatisfy(\.isFinite) }
   }
 }
@@ -108,7 +102,7 @@ struct VoiceProfile: Codable {
   var samples: [String: [VoiceSample]] = [:]
 
   static func load(_ path: String) -> VoiceProfile? {
-    guard let data = FileManager.default.contents(atPath: path), data.count <= 2_000_000,
+    guard let data = FileManager.default.contents(atPath: path), data.count <= 3_000_000,
       let profile = try? JSONDecoder().decode(Self.self, from: data),
       profile.samples.allSatisfy({
         phrases.contains($0.key) && $0.value.count == 3 && $0.value.allSatisfy(\.valid)
@@ -130,8 +124,8 @@ struct VoiceProfile: Codable {
   }
 
   func correct(_ transcript: String, pcm: [Float], rate: Int) -> String {
-    guard !samples.isEmpty, samples.keys.contains(where: { Self.plausible(transcript, for: $0) }),
-      let sample = VoiceSample(pcm, rate: rate, transcript: transcript)
+    guard !samples.isEmpty, transcript.count < 40,
+      let sample = VoiceSample(pcm, rate: rate)
     else { return transcript }
     return match(sample, transcript: transcript) ?? transcript
   }
@@ -147,34 +141,21 @@ struct VoiceProfile: Codable {
     scores.sort { $0.1 < $1.1 }
     guard let (phrase, score) = scores.first,
       score + 0.045 < (scores.dropFirst().first?.1 ?? 1),
-      let examples = samples[phrase]
+      !text.contains("not"), !text.contains("dont"), !text.contains("never"),
+      !text.hasPrefix("second")
     else { return nil }
-    let learned = examples.filter { $0.reading == sample.reading }.count
-    guard score < (learned > 0 ? 0.21 : 0.18),
-      Self.plausible(transcript, for: phrase, allowVariation: learned >= 2)
-    else { return nil }
+    // Only use a sound-only fallback for reversible playback controls.
+    // Submission and deletion always require supporting text at runtime.
+    if score < 0.16, ["Pause reading", "Resume reading"].contains(phrase),
+      text.count <= 14, !Self.phrases.contains(where: { Self.plausible(text, for: $0) })
+    {
+      return phrase
+    }
+    guard score < 0.21, Self.plausible(text, for: phrase) else { return nil }
     return phrase
   }
 
-  // A close sound alone must not turn arbitrary dictation into a command.
-  static func plausible(_ text: String, for phrase: String, allowVariation: Bool = true) -> Bool {
-    let t = VoiceSample.normalize(text)
-    guard !text.lowercased().contains("n't"), !t.contains("not"), !t.contains("dont"),
-      !t.hasPrefix("second"), !t.contains("never")
-    else { return false }
-    // Small spelling shifts in an accent can be different for every user.
-    let target = VoiceSample.normalize(phrase)
-    if allowVariation && t.first == target.first && abs(t.count - target.count) <= 2 {
-      var row = Array(0...target.count)
-      for c in t {
-        var next = [row[0] + 1]
-        for (i, d) in target.enumerated() {
-          next.append(min(next[i] + 1, row[i + 1] + 1, row[i] + (c == d ? 0 : 1)))
-        }
-        row = next
-      }
-      if row[target.count] <= 2 { return true }
-    }
+  private static func plausible(_ t: String, for phrase: String) -> Bool {
     switch phrase {
     case "Send draft":
       return t.range(

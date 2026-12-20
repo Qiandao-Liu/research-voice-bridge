@@ -14,9 +14,11 @@ Experimental · Apple Silicon · macOS 14+ · [Quick start](#open-without-a-term
 
 **Start once.** Click **Voice** or press **⌘⌥V** or **⌘⇧⌥V**. Complete or skip the first-time setup. Speak when you see `Listening · Hands-free`. Think for as long as you like. Pauses add text to a local draft and **never send it**. Say **“confirm and send”** or **“send draft”** on its own or at the end of your request. The bridge removes the command and sends the combined draft.
 
-**Teach the bridge your pronunciation.** On your first hands-free start with `mixed`, click **Begin**. Say **Send draft**, **Discard draft**, **Pause reading**, **Resume reading** and **Confirm and send** three times each. Wait for the next prompt between takes. You can skip individual commands or the whole setup. Click **Save and continue** to start listening.
+**Teach the bridge your pronunciation.** On your first hands-free start with `mixed`, click **Begin**. Say **Send draft**, **Discard draft**, **Pause reading**, **Resume reading** and **Confirm and send** three times each. Wait for the next prompt between takes. Setup captures short speech samples without transcribing them or grading your pronunciation. You can skip individual commands or the whole setup. Click **Save and continue** to start listening.
 
-Say trained commands **on their own** so the bridge can compare the sound and transcript with your examples. Commands attached to a longer request, Mandarin commands, Apple Speech and push-to-talk still use regular transcription. If you switch microphones, stop voice mode and run `Set up voice commands` to replace your profile. `Reset voice profile` deletes it and brings back setup on the next eligible start.
+Say trained commands **on their own** so the bridge can match their sound to your examples. A close match can pause or resume playback even if the recognizer misses the words. Sending and clearing still need a matching or similar transcript during use. Commands attached to a longer request, Mandarin commands, Apple Speech and push-to-talk still use regular transcription. If you switch microphones, stop voice mode and run `Set up voice commands` to replace your profile. `Reset voice profile` deletes it and brings back setup on the next eligible start.
+
+**Adjust reading speed.** Use the speed menu in the chat window or run `Set reading speed` in VS Code. Choose **1×, 1.5×, 2×, 3× or 4×** during playback. The setting is remembered across projects. Status tones stay at their original speed.
 
 **Interrupt naturally.** With matching headphones, speaking pauses the reply. Keep talking to add to your draft, or say **“resume reading”** to pick up where you left off. Sending a new question ends the old playback. Say **“end voice mode”** to stop and discard the draft. With speakers and an empty device setting, listening resumes after playback.
 
@@ -24,7 +26,7 @@ Say trained commands **on their own** so the bridge can compare the sound and tr
 >
 > *Pause to think.* “Also check for overlap with the training set. Keep the files unchanged. Send draft.”
 
-Reserve “confirm and send” and “send draft” at the end of a sentence for submission. Say other commands **on their own**. A command in the middle of a sentence stays in the draft. Typed prompts bypass the draft. See the [Mandarin commands](README.zh-CN.md).
+Reserve “confirm and send” and “send draft” at the end of a sentence for submission. Playback controls such as “pause reading” and “resume reading” stay local even when transcribed together with your question. Say other controls **on their own**. Typed prompts bypass the draft. See the [Mandarin commands](README.zh-CN.md).
 
 | English | Effect |
 | --- | --- |
@@ -79,7 +81,7 @@ The first right tilt displays `Tilt again to send`. A single tilt, a media key o
 
 **Live chat.** Keep the launcher beside VS Code. The pin keeps it above other windows. It shows local speech after each pause, pending requests, the last 40 messages and streaming Codex replies. Long messages show the latest 12,000 characters. Use `Show transcript` in VS Code for the full conversation. **Projects & Guide** reopens the guide and project picker. Closing the chat leaves voice mode running. Say “end voice mode” to stop listening.
 
-The chat is a read-only local view of the selected project. It connects through a Unix socket in a private user directory. Other processes under your macOS account can access this view. No chat files are created by the launcher.
+The chat displays the selected project and can change only the reading speed. It cannot submit prompts or approve actions. It connects through a Unix socket in a private user directory. Other processes under your macOS account can access this view. No chat files are created by the launcher.
 
 **Automatic workspace names.** Choose **New Project** in Finder or **New research folder** in `Open workspace`. After two successful voice or typed turns, the bridge uses the first 600 characters of each question in a separate, temporary Codex request. This uses quota. Voice controls and interrupted or failed turns do not count. The name uses up to three lowercase English words, such as `retrieval_quality_test`.
 
@@ -117,13 +119,15 @@ The build compiles and ad hoc signs the Swift helper, runs the offline tests and
 
 ### Models and conversation history
 
+When the bridge starts or resumes a conversation, it automatically asks Codex to write natural, listenable text, explain symbols in words and avoid images, ASCII art, diagrams and tables. This instruction creates no extra chat turn. Model replies can still vary.
+
 Codex supplies the models and effort levels. The bridge remembers your choices per workspace and falls back to an available default if needed.
 
 The bridge remembers the last thread. Use `New session` to start fresh or `Resume session` to choose from up to 100 recent threads in the same directory. Restart listening after switching. Codex stores the history. Long threads may load only partially. Avoid using the same thread in two clients at once.
 
 ## Settings
 
-Search for `researchVoice` in **User Settings**. Stop and restart voice mode after changing audio settings.
+Search for `researchVoice` in **User Settings**. Restart voice mode after changing audio settings other than live playback speed.
 
 | Setting | Default | How to use it |
 | --- | --- | --- |
@@ -136,7 +140,8 @@ Search for `researchVoice` in **User Settings**. Stop and restart voice mode aft
 | `researchVoice.soundCues` | `true` | Play short status tones in voice mode. Restart voice mode after changing. |
 | `researchVoice.silence` | `0.8` s | Pause to separate local draft fragments and commands (0.5–15 seconds). It never triggers submission. Restart voice mode after changing. |
 | `researchVoice.manual` | `false` | Optional push-to-talk. Enable it to use **⌘⌥V** or `Toggle push-to-talk` once to record and again to send. Changing this setting stops the current recording. |
-| `researchVoice.rate` / `researchVoice.volume` | `0.5` / `1` | Adjust speech rate (0.1–0.65) and volume (0–1). |
+| `researchVoice.speed` | `1` | Live playback multiplier (1, 1.5, 2, 3 or 4). |
+| `researchVoice.rate` / `researchVoice.volume` | `0.5` / `1` | Adjust the base speech rate (0.1–0.65) and volume (0–1). |
 | `researchVoice.brief` | `false` | Read only the first two spoken segments of each turn. The transcript keeps the full reply. |
 | `researchVoice.chineseVoice` / `researchVoice.englishVoice` | System defaults | Enter macOS voice IDs. After building, run `Voice.app/Contents/MacOS/Voice --probe` from the repository root to list devices and voices. Segments containing Chinese characters use the Chinese voice. |
 | `researchVoice.codexPath` | Auto-detect | Override the Codex executable path. Reload VS Code after changing it. |
@@ -153,7 +158,7 @@ Search for `researchVoice` in **User Settings**. Stop and restart voice mode aft
 
 - The default sandbox is `read-only` with the `untrusted` approval policy. If you see `Approval required`, click **Show VS Code** in the chat, then click the approval indicator in the VS Code status bar or run `Review pending approval`. Queued messages wait until the current task finishes. Check the command, directory and reason before choosing **Approve once** or **Decline**. Voice cannot approve actions. Only command and file change requests sent by Codex are shown.
 - Enable `researchVoice.workspaceWrite` only in a project where unattended file edits and deletions are acceptable. Run `Developer: Reload Window` after changing it. This is a user setting that can affect other workspaces. Turn it off and reload when finished.
-- Practice never enters your draft or goes to Codex. The extension saves acoustic features and hashes of recognized phrases in VS Code’s local extension storage, shared across projects on this Mac. It keeps no recordings. Matching can make mistakes and does not verify who is speaking.
+- Practice never enters your draft or goes to Codex. The extension saves only acoustic features in VS Code’s local extension storage, shared across projects on this Mac. It keeps no recordings. Matching can make mistakes and does not verify who is speaking.
 - Transcriptions appear in local output. Keep secrets out of speech and review tool access, including MCP and network access.
 - Speech recognition and output filtering can make mistakes. Verify commands, results and logs. There is no independent spending limit or dangerous-action detector. Avoid unattended costly or destructive tasks. Turn voice mode off before driving.
 

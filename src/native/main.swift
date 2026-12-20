@@ -24,8 +24,8 @@ func device(_ selector: AudioObjectPropertySelector) -> String {
   return (name?.takeRetainedValue() as String?) ?? ""
 }
 
-final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
-  let synth = AVSpeechSynthesizer()
+final class Audio: NSObject, @unchecked Sendable {
+  let speech = SpeechPlayer()
   let cues = Cues()
   func cue(_ name: String) {
     guard ready, routeReady, cfg["soundCues"] as? Bool != false else { return }
@@ -73,21 +73,26 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
   }
   func start(_ m: Message) {
     cfg = m
-    synth.delegate = self
+    speech.speed = (m["speed"] as? NSNumber)?.floatValue ?? 1
+    speech.onFinish = { [weak self] in self?.finishedSpeech() }
+    speech.onError = { [weak self] in
+      self?.endPlayback()
+      self?.status("Playback unavailable. Check the audio output.")
+    }
     silence = m["silence"] as? Double ?? 0.8
     manual = m["manual"] as? Bool ?? false
-    if let directory = m["modelDirectory"] as? String {
+    if calibration == nil, let directory = m["modelDirectory"] as? String {
       status("Loading SenseVoice…")
       guard let recognizer = MixedRecognizer(directory) else {
         emit("error", "Cannot load SenseVoice. Reinstall the full VSIX or select Apple Speech.")
         return
       }
       mixed = recognizer
-      if !manual, calibration == nil, let path = m["profilePath"] as? String {
+      if !manual, let path = m["profilePath"] as? String {
         profile = VoiceProfile.load(path)
       }
     }
-    let localOnly = mixed != nil
+    let localOnly = mixed != nil || calibration != nil
     AVCaptureDevice.requestAccess(for: .audio) { ok in
       guard ok else {
         emit("error", "Allow microphone access in System Settings > Privacy & Security.")
@@ -135,26 +140,25 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     if !text.isEmpty { emit("text", text) }
   }
   func submitMixed(final: Bool) {
-    guard let mixed else { return }
     let part = buffer.take(final: final)
     let token = generation
     if !final { activity?.reset() }
     if let wizard = calibration {
       guard wizard.collecting, !wizard.busy else { return }
       wizard.busy = true
-      status("Checking…")
+      status("Capturing…")
       decoding.async {
-        let text =
-          final && !part.continuing && part.samples.count < part.rate * 5
-          ? mixed.decode(part.samples, rate: part.rate) : ""
-        let sample = VoiceSample(part.samples, rate: part.rate, transcript: text)
+        let sample =
+          final && part.detected && !part.continuing
+          ? VoiceSample(part.samples, rate: part.rate) : nil
         DispatchQueue.main.async {
           guard token == self.generation else { return }
-          wizard.accept(sample, transcript: text)
+          wizard.accept(sample)
         }
       }
       return
     }
+    guard let mixed else { return }
     let templates = final && !part.continuing ? profile : nil
     if final {
       pendingTranscripts += 1
@@ -162,7 +166,10 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     }
     decoding.async {
       let raw = part.detected ? mixed.decode(part.samples, rate: part.rate) : ""
-      let text = templates?.correct(raw, pcm: part.samples, rate: part.rate) ?? raw
+      // Long user-configured pauses should not change the length of a command.
+      let text =
+        templates?.correct(raw, pcm: Array(part.samples.dropLast(part.quiet)), rate: part.rate)
+        ?? raw
       DispatchQueue.main.async {
         guard token == self.generation else { return }
         if !text.isEmpty { self.pieces += (self.pieces.isEmpty ? "" : " ") + text }
@@ -314,7 +321,8 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
   func setPaused(_ pause: Bool) {
     guard pause != paused else { return }
     if pause {
-      guard speaking, synth.pauseSpeaking(at: .immediate) else { return }
+      guard speaking else { return }
+      speech.pause()
       paused = true
       cue("paused")
       controls?.playback(false)
@@ -323,7 +331,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     }
     guard !drafting else { return }
     if speaking {
-      guard synth.continueSpeaking() else { return }
+      speech.resume()
       controls?.playback(true)
       emit("speaking", "yes")
     }
@@ -381,7 +389,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
       status("Listening paused during playback")
       return
     }
-    if mixed != nil {
+    if mixed != nil || calibration != nil {
       if engine?.isRunning == false { reset() }
       if engine == nil && Date() >= retry { captureMixed() }
       return
@@ -397,11 +405,9 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     }
   }
   var deferredSpeech: [Message] = []
-  var pending = Set<ObjectIdentifier>()
   func stop() {
     deferredSpeech.removeAll()
-    pending.removeAll()
-    synth.stopSpeaking(at: .immediate)
+    speech.stop()
     endPlayback()
   }
   func endPlayback() {
@@ -410,17 +416,13 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     paused = false
     emit("speaking", "no")
   }
-  func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance)
-  {
-    guard pending.remove(ObjectIdentifier(utterance)) != nil else { return }
-    if pending.isEmpty && paused && !deferredSpeech.isEmpty {
+  func finishedSpeech() {
+    if paused && !deferredSpeech.isEmpty {
       speaking = false
       return
     }
-    if pending.isEmpty {
-      retry = Date().addingTimeInterval(0.45)
-      endPlayback()
-    }
+    retry = Date().addingTimeInterval(0.45)
+    endPlayback()
   }
   func command(_ m: Message) {
     switch m["op"] as? String {
@@ -438,6 +440,8 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
       }
       wizard.show()
     case "start": start(m)
+    case "speed":
+      if let speed = m["speed"] as? NSNumber { speech.speed = speed.floatValue }
     case "stop": stop()
     case "cue": if let name = m["name"] as? String { cue(name) }
     case "pause": setPaused(true)
@@ -499,8 +503,7 @@ final class Audio: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
         ?? AVSpeechSynthesisVoice(language: zh ? "zh-CN" : "en-US")
       u.rate = (cfg["rate"] as? NSNumber)?.floatValue ?? 0.5
       u.volume = (cfg["volume"] as? NSNumber)?.floatValue ?? 1
-      pending.insert(ObjectIdentifier(u))
-      synth.speak(u)
+      speech.speak(u)
     default: break
     }
   }

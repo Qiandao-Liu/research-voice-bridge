@@ -50,20 +50,12 @@ final class Calibration: NSObject, ObservableObject, NSWindowDelegate {
     feedback = ""
     resetCapture()
   }
-  func accept(_ sample: VoiceSample?, transcript: String) {
+  func accept(_ sample: VoiceSample?) {
     busy = false
     status = "Listening"
     guard collecting else { return }
-    let phrase = VoiceProfile.phrases[index]
-    guard let sample, VoiceProfile.plausible(transcript, for: phrase) else {
-      let heard = String(transcript.prefix(34))
-      feedback =
-        heard.isEmpty
-        ? "Try again in a quiet place." : "Heard “\(heard)” · Say just the command again."
-      return
-    }
-    guard takes.allSatisfy({ sample.distance(to: $0) < 0.38 }) else {
-      feedback = "That sounded different. Try again at your usual pace."
+    guard let sample else {
+      feedback = "Try again. Say one short phrase, then pause."
       return
     }
     takes.append(sample)
@@ -93,7 +85,7 @@ private struct SetupView: View {
         Text(
           "Say each of five commands three times. Use your usual microphone and speak naturally.")
         Text(
-          "Practice stays out of chat. Only sound features and hashes of recognized phrases are saved on this Mac. No recordings are kept."
+          "No transcription or pronunciation checks. Only sound features are saved on this Mac. Practice stays out of chat and no recordings are kept."
         ).foregroundStyle(.secondary)
       } else if model.collecting {
         Text(

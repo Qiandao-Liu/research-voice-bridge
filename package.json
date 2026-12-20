@@ -6,7 +6,7 @@
     "type": "git",
     "url": "https://github.com/Qiandao-Liu/research-voice-bridge.git"
   },
-  "version": "0.8.0",
+  "version": "0.9.0",
   "icon": "assets/icon/voice.png",
   "publisher": "local-research",
   "engines": {
@@ -39,6 +39,10 @@
       {
         "command": "researchVoice.start",
         "title": "Voice Bridge: Start listening"
+      },
+      {
+        "command": "researchVoice.speed",
+        "title": "Voice Bridge: Set reading speed"
       },
       {
         "command": "researchVoice.calibrate",
@@ -167,10 +171,17 @@
           "description": "Use manual push-to-talk instead of hands-free conversation. Press ⌘⌥V to record and again to send. Restart voice mode after changing.",
           "scope": "application"
         },
+        "researchVoice.speed": {
+          "type": "number",
+          "enum": [1, 1.5, 2, 3, 4],
+          "default": 1,
+          "description": "Live playback speed multiplier for spoken replies.",
+          "scope": "application"
+        },
         "researchVoice.rate": {
           "type": "number",
           "default": 0.5,
-          "description": "Speech rate",
+          "description": "Base voice rate before the reading speed multiplier",
           "scope": "application",
           "minimum": 0.1,
           "maximum": 0.65

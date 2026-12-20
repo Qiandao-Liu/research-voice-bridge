@@ -8,7 +8,6 @@ func emit(_ key: String, _ value: String) {
 }
 
 // Feed audio at microphone-sized intervals without mic access, real playback or a Codex request.
-let model = MixedRecognizer(CommandLine.arguments[1])!
 if CommandLine.arguments[2] == "--commands" {
   let root = CommandLine.arguments[3]
   let readings = [
@@ -27,17 +26,12 @@ if CommandLine.arguments[2] == "--commands" {
   let path = root + "/profile.json"
   let wizard = Calibration(path: path, first: true)
   wizard.start()
-  wizard.accept(nil, transcript: "")
+  wizard.accept(nil)
   precondition(wizard.takes.isEmpty && wizard.index == 0)
-  for (i, phrase) in VoiceProfile.phrases.enumerated() {
+  for i in VoiceProfile.phrases.indices {
     for speed in [92, 100, 108] {
       let (pcm, rate) = try clip(i, speed)
-      let text = model.decode(pcm, rate: rate)
-      precondition(VoiceProfile.plausible(text, for: phrase), "Unexpected transcription: " + text)
-      // Simulate one recognition error from the user's training session.
-      let heard = speed == 100 ? readings[i] : text
-      let sample = VoiceSample(pcm, rate: rate, transcript: heard)!
-      wizard.accept(sample, transcript: heard)
+      wizard.accept(VoiceSample(pcm, rate: rate))
     }
   }
   precondition(!wizard.collecting && wizard.count == 5 && setupEvents.isEmpty)
@@ -46,10 +40,18 @@ if CommandLine.arguments[2] == "--commands" {
   cancelled.save(skip: true)
   precondition(setupEvents == ["saved", "cancelled"])
   let saved = VoiceProfile.load(path)!
+  let serialized = try String(contentsOfFile: path, encoding: .utf8)
+  precondition(!serialized.contains("\"reading\":"))
+  // The current prompt labels the sound, regardless of how ASR might spell it.
+  let alternative = Calibration(path: root + "/alternative.json", first: true)
+  alternative.start()
+  let (other, otherRate) = try clip(2, 105)
+  alternative.accept(VoiceSample(other, rate: otherRate))
+  precondition(alternative.takes.count == 1)
   let attributes = try FileManager.default.attributesOfItem(atPath: path)
   precondition(attributes[.posixPermissions] as? Int == 0o600)
   precondition(
-    VoiceSample([Float](repeating: 0, count: 16000), rate: 16000, transcript: "Send draft") == nil)
+    VoiceSample([Float](repeating: 0, count: 16000), rate: 16000) == nil)
   for (i, phrase) in VoiceProfile.phrases.enumerated() {
     let (pcm, rate) = try clip(i, 105)
     print("Testing held-out audio for", phrase, "with transcript", readings[i])
@@ -63,6 +65,8 @@ if CommandLine.arguments[2] == "--commands" {
     ] {
       precondition(saved.correct(ordinary, pcm: pcm, rate: rate) == ordinary)
     }
+    let fallback = saved.correct("", pcm: pcm, rate: rate)
+    precondition(fallback == ([2, 3].contains(i) ? phrase : ""))
     if i < 2 {
       for misheard
         in (i == 0
@@ -78,6 +82,7 @@ if CommandLine.arguments[2] == "--commands" {
   precondition(VoiceProfile.load(skipped.path)?.samples.isEmpty == true)
   exit(0)
 }
+let model = MixedRecognizer(CommandLine.arguments[1])!
 for file in CommandLine.arguments.dropFirst(2) {
   let wav = try AVAudioFile(forReading: URL(fileURLWithPath: file))
   let format = wav.processingFormat

@@ -29,3 +29,5 @@ for phrase in "Send draft" "Discard draft" "Pause reading" "Resume reading" "Con
   i=$((i+1))
 done
 "$work/test" "$work/extension/offline" --commands "$work"
+swiftc -O src/native/SpeechPlayer.swift tests/playback/main.swift -o "$work/playback"
+"$work/playback"

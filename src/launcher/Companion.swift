@@ -7,6 +7,7 @@ struct ChatFrame: Decodable {
     let id, role, text: String
   }
   var projectName: String?
+  var speed: Double?
   var approval: Bool?
   var retryHint: String?
   var messages: [Line] = []
@@ -19,7 +20,7 @@ struct ChatFrame: Decodable {
   var model = ""
 }
 
-// Read-only connection to this project's extension host. Reconnect on VS Code reload.
+// Chat snapshots and a speed selector. Local connection to this project's extension host. Reconnect on VS Code reload.
 final class ChatFeed: ObservableObject, @unchecked Sendable {
   @Published var frame = ChatFrame()
   @Published var connected = false
@@ -66,6 +67,14 @@ final class ChatFeed: ObservableObject, @unchecked Sendable {
     lock.withLock { if socketFD >= 0 { shutdown(socketFD, SHUT_RDWR) } }
   }
 
+  func setSpeed(_ value: Double) {
+    var byte = UInt8(value * 10)
+    lock.withLock {
+      guard socketFD >= 0 else { return }
+      _ = Darwin.send(socketFD, &byte, 1, MSG_DONTWAIT)
+    }
+  }
+
   private func read(_ path: String) -> Bool {
     var address = sockaddr_un()
     address.sun_family = sa_family_t(AF_UNIX)
@@ -84,6 +93,10 @@ final class ChatFeed: ObservableObject, @unchecked Sendable {
       ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.connect(fd, $0, length) == 0 }
     }
     guard ok else { return false }
+    var enabled: Int32 = 1
+    guard
+      setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &enabled, socklen_t(MemoryLayout<Int32>.size)) == 0
+    else { return false }
     lock.withLock { socketFD = fd }
     var chunk = [UInt8](repeating: 0, count: 65536)
     var buffer = Data()
@@ -156,6 +169,13 @@ struct ConversationView: View {
           Image(systemName: data.playback == "Paused" ? "pause.fill" : "waveform").foregroundStyle(
             .indigo)
           Text(data.playback).font(.callout)
+        }
+        if let speed = data.speed {
+          Picker("Reading speed", selection: Binding(get: { speed }, set: feed.setSpeed)) {
+            ForEach([1.0, 1.5, 2.0, 3.0, 4.0], id: \.self) { value in
+              Text(value.formatted() + "×").tag(value)
+            }
+          }.labelsHidden().frame(width: 78).help("Reading speed")
         }
         if !data.messages.isEmpty {
           Toggle(isOn: $follow) { Image(systemName: "arrow.down.to.line") }.toggleStyle(.button)

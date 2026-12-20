@@ -89,6 +89,7 @@ exports.activate = (ctx) => {
                     : "Voice off"),
       mic: audio ? state : "Click Voice in VS Code or press ⌘⌥V",
       playback: paused ? "Paused" : speaking ? "Speaking" : "",
+      speed: cfg("speed") ?? 1,
       queued: queue.length,
       model: model || "",
     };
@@ -375,7 +376,11 @@ exports.activate = (ctx) => {
       if (!text) return;
       disarm();
       notice = preview = "";
-      const { action, body } = spokenInput(text);
+      const { action, body, controls = [] } = spokenInput(text);
+      for (const op of controls) {
+        if (op === "stop") mute();
+        else audio?.send({ op });
+      }
       if (body) draft.push(body);
       if (action) {
         print("Voice command › " + action);
@@ -425,7 +430,7 @@ exports.activate = (ctx) => {
         }
       }
       // Silence only produces a local fragment. Manual release is an explicit send.
-      if (cfg("manual")) return sendDraft();
+      if (body && cfg("manual")) return sendDraft();
       render();
       return;
     }
@@ -615,6 +620,23 @@ exports.activate = (ctx) => {
     }
     await v.commands.executeCommand("vscode.openFolder", uri, true);
   }
+  async function setSpeed(speed) {
+    if (!companion.speeds.includes(speed)) return;
+    await v.workspace
+      .getConfiguration("researchVoice")
+      .update("speed", speed, v.ConfigurationTarget.Global);
+  }
+  async function chooseSpeed() {
+    const selected = await win.showQuickPick(
+      companion.speeds.map((speed) => ({
+        speed,
+        label: speed + "×",
+        description: speed === (cfg("speed") ?? 1) ? "Current" : "",
+      })),
+      { title: "Reading speed" },
+    );
+    if (selected) await setSpeed(selected.speed);
+  }
   async function configureAirPods() {
     const option = await win.showQuickPick(
       [
@@ -789,6 +811,7 @@ exports.activate = (ctx) => {
           "airPodsControls",
           "locale",
           "silence",
+          "speed",
           "rate",
           "volume",
           "chineseVoice",
@@ -829,6 +852,7 @@ exports.activate = (ctx) => {
   const actions = {
     workspace,
     toggle: () => (audio ? stop() : start()),
+    speed: chooseSpeed,
     airPods: configureAirPods,
     calibrate,
     resetVoice,
@@ -891,7 +915,13 @@ exports.activate = (ctx) => {
   ) {
     const report = (e) => print("Companion unavailable · " + e.message);
     try {
-      display = companion.listen(project.fsPath, snapshot, report);
+      display = companion.listen(
+        project.fsPath,
+        snapshot,
+        report,
+        undefined,
+        setSpeed,
+      );
       ctx.subscriptions.push(display);
     } catch (e) {
       report(e);
@@ -903,6 +933,10 @@ exports.activate = (ctx) => {
     );
   ctx.subscriptions.push(
     v.workspace.onDidChangeConfiguration((change) => {
+      if (change.affectsConfiguration("researchVoice.speed")) {
+        audio?.send({ op: "speed", speed: cfg("speed") ?? 1 });
+        render();
+      }
       if (audio && change.affectsConfiguration("researchVoice.manual")) {
         stop();
         win.showInformationMessage(

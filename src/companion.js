@@ -4,8 +4,12 @@ const os = require("node:os");
 const net = require("node:net");
 const { createHash, randomUUID } = require("node:crypto");
 
-// One-way local display. No commands, API credentials or transcript files.
-function listen(project, snapshot, report, home = os.homedir()) {
+// The only inbound message is a one-byte reading speed in tenths.
+const speeds =
+  require("../package.json").contributes.configuration.properties[
+    "researchVoice.speed"
+  ].enum;
+function listen(project, snapshot, report, home = os.homedir(), setSpeed) {
   const viewers = new Set();
   let timer,
     disposed = false;
@@ -33,7 +37,16 @@ function listen(project, snapshot, report, home = os.homedir()) {
     viewers.add(socket);
     socket.on("error", () => socket.destroy());
     socket.on("close", () => viewers.delete(socket));
-    socket.on("data", () => socket.destroy());
+    socket.on("data", (bytes) => {
+      if (
+        !setSpeed ||
+        !bytes.length ||
+        bytes.length > 16 ||
+        !bytes.every((b) => speeds.includes(b / 10))
+      )
+        return socket.destroy();
+      Promise.resolve(setSpeed(bytes.at(-1) / 10)).catch(report);
+    });
     send(socket, JSON.stringify(snapshot()) + "\n");
   });
   server.on("error", report);
@@ -88,4 +101,4 @@ class Conversation {
     }));
   }
 }
-module.exports = { listen, Conversation, tail };
+module.exports = { listen, Conversation, tail, speeds };

@@ -105,7 +105,7 @@ struct LauncherGuide: View {
     switch page {
     case .start:
       return "First launch installs Voice Bridge. The microphone stays off until you start."
-    case .voice: return "A falling tone marks a pause. A soft pulse means Codex is still thinking."
+    case .voice: return "Use the speed menu in chat to change playback from 1× to 4×."
     case .headphones:
       return "Tilts require motion support. You can always say “send draft” instead."
     }
